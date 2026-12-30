@@ -159,8 +159,11 @@ class ModuleManagerServiceProvider extends ServiceProvider
             $errorKeys = $this->currentErrorKeys();
             $savedRepoStore = app(SavedRepoStore::class);
 
+            $repos = $savedRepoStore->all();
+
             $view->with([
-                'repos' => $savedRepoStore->all(),
+                'repos' => $repos,
+                'installedFolders' => $this->installedFolders($repos),
                 'addRepoFields' => SettingsErrorPresenter::REPO_FIELDS,
                 'generalErrorKeys' => collect(SettingsErrorPresenter::generalErrorKeys($errorKeys)),
                 'firstInvalidRepoField' => SettingsErrorPresenter::firstInvalidRepoField($errorKeys),
@@ -169,6 +172,32 @@ class ModuleManagerServiceProvider extends ServiceProvider
                 'catalog' => $this->catalogEntries($savedRepoStore),
             ]);
         });
+    }
+
+    /**
+     * Saved repo id => folder currently holding its module. Found by alias
+     * on disk because FreeScout renames a module's folder on activation, so
+     * the folder name stored at install time can be stale.
+     *
+     * @param \Modules\ModuleManager\Services\Support\SavedRepo[] $repos
+     * @return array<string, string>
+     */
+    private function installedFolders(array $repos): array
+    {
+        $locator = new \Modules\ModuleManager\Services\ModuleLocator(base_path('Modules'));
+
+        $folders = [];
+        foreach ($repos as $repo) {
+            if ($repo->installedAlias === null) {
+                continue;
+            }
+            $folder = $locator->locate($repo->installedAlias);
+            if ($folder !== null) {
+                $folders[$repo->id] = $folder;
+            }
+        }
+
+        return $folders;
     }
 
     private function seedDefaultRepos(): void

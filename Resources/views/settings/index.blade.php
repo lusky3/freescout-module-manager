@@ -123,7 +123,7 @@
                         <tr>
                             <td>
                                 {{ $repo->label }}
-                                @if ($repo->installedFolder && is_dir(base_path('Modules/'.$repo->installedFolder)))
+                                @if (!empty($installedFolders[$repo->id]))
                                     <span class="label label-success">
                                         <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
                                         @if ($repo->installedAlias)
@@ -163,7 +163,7 @@
                                     {{ csrf_field() }}
                                     <button type="submit" class="btn btn-sm btn-default">{{ __('Check for Updates') }}</button>
                                 </form>
-                                @if ($repo->installedFolder && is_dir(base_path('Modules/'.$repo->installedFolder)) && $updateAvailable === true)
+                                @if (!empty($installedFolders[$repo->id]) && $updateAvailable === true)
                                     <form method="post" action="{{ route('modulemanager_update_repo', $repo->id) }}" style="display:inline; margin-left: 10px;">
                                         {{ csrf_field() }}
                                         <button type="submit" class="btn btn-sm btn-success">{{ __('Update') }}</button>

@@ -3,6 +3,7 @@
 namespace Modules\ModuleManager\Services;
 
 use Modules\ModuleManager\Services\Support\InstallResult;
+use Modules\ModuleManager\Services\Support\SavedRepo;
 
 class ZipModuleExtractor
 {
@@ -49,14 +50,29 @@ class ZipModuleExtractor
      */
     private const UNIX_SYMLINK_TYPE = 0120000;
 
+    /** This module's own folder; a ZIP may never install into it. */
+    private const OWN_FOLDER = 'ModuleManager';
+
     private string $modulesDir;
+
+    private ModuleLocator $locator;
 
     public function __construct(string $modulesDir)
     {
         $this->modulesDir = $modulesDir;
+        $this->locator = new ModuleLocator($modulesDir);
     }
 
-    public function extract(string $zipPath): InstallResult
+    /**
+     * Extracts a module ZIP into Modules/<folder core expects>.
+     *
+     * Without $repo (a plain upload) nothing may be replaced: if the module
+     * or its folder is already present the install fails. With $repo (an
+     * Install or Update of a saved repository) an existing copy is replaced
+     * in place, but only when this saved repo installed it, see
+     * planDestination().
+     */
+    public function extract(string $zipPath, ?SavedRepo $repo = null): InstallResult
     {
         $zip = new \ZipArchive();
 
@@ -74,6 +90,7 @@ class ZipModuleExtractor
         $moduleInfo = null;
         $stagingDir = null;
         $destination = null;
+        $plan = null;
 
         try {
             if ($zip->numFiles > self::MAX_ENTRY_COUNT) {
@@ -109,10 +126,12 @@ class ZipModuleExtractor
                 return InstallResult::fail("ZIP is missing a valid {$topFolder}/module.json with 'name' and 'alias'.");
             }
 
-            $destination = $this->modulesDir . '/' . $topFolder;
-            if (is_dir($destination)) {
-                return InstallResult::fail("A module folder named '{$topFolder}' already exists.");
+            $folder = ModuleLocator::expectedFolder($moduleInfo['manifest']) ?? $topFolder;
+            $plan = $this->planDestination($folder, $moduleInfo['alias'], $repo);
+            if (is_string($plan)) {
+                return InstallResult::fail($plan);
             }
+            $destination = $this->modulesDir . '/' . $folder;
 
             $stagingDir = $this->modulesDir . '/.staging-' . bin2hex(random_bytes(8));
             if (!mkdir($stagingDir, 0777, true)) {
@@ -168,20 +187,119 @@ class ZipModuleExtractor
             );
         }
 
-        // Atomically move the extracted module folder into place. rename() on
-        // the same filesystem is atomic and fails if a same-named directory
-        // is concurrently created at the destination first, turning a race
-        // between two simultaneous installs into a clean failure instead of
-        // silently corrupting either module folder.
-        if (!@rename($stagedModuleDir, $destination)) {
+        if ($plan['replace']) {
+            // Move the old copy aside to a dot-prefixed folder (core's
+            // Modules/*/module.json glob skips those), move the new one in,
+            // and put the old one back if that fails. At no point on a
+            // failure path is the module missing.
+            $backup = $this->modulesDir . '/.backup-' . bin2hex(random_bytes(8));
+            if (!$this->move($destination, $backup)) {
+                $this->removeDirectory($stagingDir);
+
+                return InstallResult::fail("Could not move the installed '{$folder}' module aside; nothing was changed.");
+            }
+
+            if (!$this->move($stagedModuleDir, $destination)) {
+                $restored = $this->move($backup, $destination);
+                $this->removeDirectory($stagingDir);
+
+                return InstallResult::fail(
+                    $restored
+                        ? "Could not put the new '{$folder}' module in place; the installed version was kept."
+                        : "Could not put the new '{$folder}' module in place and could not restore the old one; it is in '" . basename($backup) . "'."
+                );
+            }
+
+            $this->removeDirectory($backup);
+        } elseif (!$this->move($stagedModuleDir, $destination)) {
+            // rename() fails if a same-named directory was concurrently
+            // created at the destination, turning a race between two
+            // simultaneous installs into a clean failure.
             $this->removeDirectory($stagingDir);
 
-            return InstallResult::fail("A module folder named '{$topFolder}' already exists.");
+            return InstallResult::fail("A module folder named '{$folder}' already exists.");
         }
 
         $this->removeDirectory($stagingDir);
 
-        return InstallResult::ok($moduleInfo['alias'], $moduleInfo['name'], $topFolder);
+        // Duplicates left by earlier versions of this module (which
+        // installed into "<repo>-<ref>" folders). Only folders that planDestination()
+        // vetted as ours are ever removed.
+        foreach ($plan['duplicates'] as $duplicate) {
+            $this->removeDirectory($this->modulesDir . '/' . $duplicate);
+        }
+
+        return InstallResult::ok($moduleInfo['alias'], $moduleInfo['name'], $folder);
+    }
+
+    /**
+     * Decides where the module goes and what, if anything, it replaces.
+     * Returns an error message, or ['replace' => bool, 'duplicates' => string[]].
+     *
+     * @return string|array{replace: bool, duplicates: string[]}
+     */
+    private function planDestination(string $folder, string $alias, ?SavedRepo $repo)
+    {
+        if (strcasecmp($folder, self::OWN_FOLDER) === 0) {
+            return "A ZIP cannot be installed into the '" . self::OWN_FOLDER . "' folder.";
+        }
+
+        $existing = $this->locator->foldersForAlias($alias);
+        $destinationTaken = file_exists($this->modulesDir . '/' . $folder) || is_link($this->modulesDir . '/' . $folder);
+
+        if ($repo === null) {
+            if ($existing !== []) {
+                return "A module with alias '{$alias}' is already installed (folder '{$existing[0]}').";
+            }
+            if ($destinationTaken) {
+                return "A module folder named '{$folder}' already exists.";
+            }
+
+            return ['replace' => false, 'duplicates' => []];
+        }
+
+        if ($repo->installedAlias !== null && $repo->installedAlias !== $alias) {
+            return "This ZIP is module '{$alias}' but this repository installed '{$repo->installedAlias}'; refusing to replace it.";
+        }
+
+        if ($existing === []) {
+            if ($destinationTaken) {
+                return "A module folder named '{$folder}' already exists and does not belong to module '{$alias}'.";
+            }
+
+            return ['replace' => false, 'duplicates' => []];
+        }
+
+        if ($repo->installedAlias === null) {
+            return "Module '{$alias}' is already installed (folder '{$existing[0]}') but not through this repository; refusing to overwrite it.";
+        }
+
+        $ownPrefix = $repo->repo . '-';
+        $duplicates = [];
+        foreach ($existing as $name) {
+            if ($name === $folder) {
+                continue;
+            }
+            if (strncasecmp($name, $ownPrefix, strlen($ownPrefix)) !== 0) {
+                return "Module '{$alias}' is also installed in folder '{$name}', which this repository did not create; remove it manually and try again.";
+            }
+            $duplicates[] = $name;
+        }
+
+        $replace = in_array($folder, $existing, true);
+        if (!$replace && $destinationTaken) {
+            return "A module folder named '{$folder}' already exists and does not belong to module '{$alias}'.";
+        }
+
+        return ['replace' => $replace, 'duplicates' => $duplicates];
+    }
+
+    /**
+     * Single seam for moving a directory so tests can inject a failure.
+     */
+    protected function move(string $from, string $to): bool
+    {
+        return @rename($from, $to);
     }
 
     private function findSingleTopLevelFolder(\ZipArchive $zip): ?string
@@ -350,6 +468,7 @@ class ZipModuleExtractor
         return [
             'name' => (string) $data['name'],
             'alias' => (string) $data['alias'],
+            'manifest' => $data,
         ];
     }
 

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
 use Modules\ModuleManager\Services\GithubRepoFetcher;
 use Modules\ModuleManager\Services\GithubRepoResolver;
+use Modules\ModuleManager\Services\PostInstallRunner;
 use Modules\ModuleManager\Services\SavedRepoStore;
 use Modules\ModuleManager\Services\Support\InstallResult;
 use Modules\ModuleManager\Services\Support\SavedRepo;
@@ -148,8 +149,8 @@ class ModuleManagerController extends Controller
             return redirect()->back()->withErrors(['install' => $e->getMessage()]);
         }
 
-        return $this->installFromZip($zipPath, function (InstallResult $result) use ($entry) {
-            $this->afterSuccessfulInstall($result, $entry->id);
+        return $this->installFromZip($zipPath, $entry, function (InstallResult $result) use ($entry) {
+            $postInstall = $this->afterSuccessfulInstall($result, $entry->id);
 
             try {
                 // Deliberately resolves $entry->ref's own current commit
@@ -179,9 +180,7 @@ class ModuleManagerController extends Controller
                 Log::warning('ModuleManager could not resolve installed version after install: ' . $e->getMessage());
             }
 
-            return redirect()->back()
-                ->with('success', __('Installed module: :name', ['name' => $result->name]))
-                ->with('warning', __('Please enable the module from the Modules page.'));
+            return $this->installedResponse($result, $postInstall);
         });
     }
 
@@ -204,12 +203,10 @@ class ModuleManagerController extends Controller
             return redirect()->back()->withErrors(['module_zip' => __('Could not save the uploaded file.')]);
         }
 
-        return $this->installFromZip($storageDir . '/' . $zipName, function (InstallResult $result) {
+        return $this->installFromZip($storageDir . '/' . $zipName, null, function (InstallResult $result) {
             $this->afterSuccessfulInstall($result, null);
 
-            return redirect()->back()
-                ->with('success', __('Installed module: :name', ['name' => $result->name]))
-                ->with('warning', __('Please enable the module from the Modules page.'));
+            return $this->installedResponse($result, ['ran' => false, 'error' => null]);
         });
     }
 
@@ -274,45 +271,40 @@ class ModuleManagerController extends Controller
             return redirect()->back()->withErrors(['update' => $e->getMessage()]);
         }
 
-        return $this->installFromZip($zipPath, function (InstallResult $result) use ($entry, $target) {
-            $this->afterSuccessfulUpdate($result, $entry, $target);
+        return $this->installFromZip($zipPath, $entry, function (InstallResult $result) use ($entry, $target) {
+            $postInstall = $this->afterSuccessfulUpdate($result, $entry, $target);
+
+            if ($postInstall['error'] !== null) {
+                return redirect()->back()->withErrors(['update' => __(
+                    'Updated :name to :label, but FreeScout\'s module install step failed: :error. Run "php artisan freescout:module-install :alias" and check the logs.',
+                    ['name' => $entry->label, 'label' => $target->label, 'error' => $postInstall['error'], 'alias' => $result->alias]
+                )]);
+            }
 
             return redirect()->back()->with('success', __('Updated :name to :label.', ['name' => $entry->label, 'label' => $target->label]));
         });
     }
 
-    private function afterSuccessfulUpdate(InstallResult $result, SavedRepo $entry, UpdateTarget $target): void
+    /**
+     * @return array{ran: bool, error: ?string}
+     */
+    private function afterSuccessfulUpdate(InstallResult $result, SavedRepo $entry, UpdateTarget $target): array
     {
-        // Captured before markInstalled() below overwrites installed_folder
-        // with the new one -- this is the only place that still knows what
-        // folder the previous version lived in.
-        $previousFolder = $entry->installedFolder;
-
+        // ZipModuleExtractor already replaced the module in place and removed
+        // its own leftover "<repo>-<ref>" duplicates, so only bookkeeping and
+        // core's post-install step remain.
         if ($result->folder !== null) {
             $this->repoStore->markInstalled($entry->id, $result->alias, $result->folder);
         }
 
         $this->repoStore->markUpdated($entry->id, $target, now()->toIso8601String());
 
-        // ZipModuleExtractor derives its destination folder from the ZIP's
-        // own top-level folder name ("{repo}-{ref}" for a GitHub archive),
-        // so updating to a different ref extracts into a DIFFERENT folder
-        // than the one already installed rather than overwriting it. Left
-        // alone, the old folder becomes an orphan that FreeScout's own
-        // module scanner -- which keys modules by module.json's "name"
-        // field and lets the last directory glob() happens to return win --
-        // can silently keep loading instead of the new one, while this
-        // module's own UI reports the update as successful. Runs only after
-        // the new folder has already been extracted and the store updated,
-        // so a failure removing the old folder never leaves the admin with
-        // no working module at all.
-        if ($previousFolder !== null && $previousFolder !== $result->folder) {
-            $this->removeOldModuleFolder($previousFolder);
-        }
-
         $this->clearCaches();
+        $postInstall = $this->runPostInstall($result->alias);
 
         Log::info('ModuleManager updated module: ' . $result->alias . ' to ' . $target->ref);
+
+        return $postInstall;
     }
 
     /**
@@ -351,49 +343,15 @@ class ModuleManagerController extends Controller
     }
 
     /**
-     * Defense in depth: $folder is always a single path segment (the ZIP's
-     * own top-level folder name, which ZipModuleExtractor::
-     * findSingleTopLevelFolder() already guarantees contains no "/"), but
-     * refuse to build a filesystem path from anything that looks like it
-     * could escape Modules/ before ever touching disk.
-     */
-    private function removeOldModuleFolder(string $folder): void
-    {
-        if ($folder === '' || strpos($folder, '/') !== false || strpos($folder, '..') !== false) {
-            Log::warning("ModuleManager refused to remove suspicious old module folder: {$folder}");
-            return;
-        }
-
-        $path = base_path('Modules/' . $folder);
-
-        try {
-            if (!File::isDirectory($path)) {
-                return;
-            }
-
-            if (!File::deleteDirectory($path)) {
-                Log::warning("ModuleManager could not remove old module folder: {$path}");
-            }
-        } catch (\Throwable $e) {
-            // Best-effort, same as clearCaches() below: a failure here means
-            // a leftover orphan folder on disk, not a broken update -- the
-            // extraction and store bookkeeping this runs after have already
-            // fully succeeded by this point, so this must never escalate
-            // into a 500 for what the admin already saw reported as success.
-            Log::warning('ModuleManager failed to remove old module folder: ' . $e->getMessage());
-        }
-    }
-
-    /**
      * Extracts the ZIP at $zipPath and hands the resulting InstallResult to
      * $onSuccess, which builds the final response -- what "success" means
      * (which saved-repo bookkeeping to update, which flash message to
      * show) differs per caller. Extraction failure and cleanup are handled
      * once, here, regardless of which caller is asking.
      */
-    private function installFromZip(string $zipPath, callable $onSuccess)
+    private function installFromZip(string $zipPath, ?SavedRepo $entry, callable $onSuccess)
     {
-        $result = $this->extractor->extract($zipPath);
+        $result = $this->extractor->extract($zipPath, $entry);
 
         @unlink($zipPath);
 
@@ -404,37 +362,67 @@ class ModuleManagerController extends Controller
         return $onSuccess($result);
     }
 
-    private function afterSuccessfulInstall(InstallResult $result, ?string $savedRepoId): void
+    /**
+     * @return array{ran: bool, error: ?string}
+     */
+    private function afterSuccessfulInstall(InstallResult $result, ?string $savedRepoId): array
     {
-        // Looked up fresh (rather than threading a SavedRepo through from
-        // the caller) so this stays correct for installFromUpload(), which
-        // has no saved repo at all -- $existing is simply null there, and
-        // no cleanup is attempted, matching the fact that an uploaded ZIP
-        // was never tracked against a previous folder in the first place.
-        $previousFolder = null;
-        if ($savedRepoId !== null) {
-            $existing = $this->repoStore->find($savedRepoId);
-            $previousFolder = $existing !== null ? $existing->installedFolder : null;
-        }
-
         if ($savedRepoId !== null && $result->folder !== null) {
             $this->repoStore->markInstalled($savedRepoId, $result->alias, $result->folder);
         }
 
-        // Same reasoning as afterSuccessfulUpdate()'s cleanup: without this,
-        // clicking "Install" again for a saved repo whose folder name
-        // depends on $entry->ref (e.g. after an Update already moved it to
-        // a different ref-named folder) re-creates the exact orphaned-
-        // duplicate-folder state Update itself was just fixed to avoid --
-        // this is the plain Install button, always visible, not a one-off
-        // edge case.
-        if ($previousFolder !== null && $previousFolder !== $result->folder) {
-            $this->removeOldModuleFolder($previousFolder);
-        }
-
         $this->clearCaches();
+        $postInstall = $savedRepoId !== null ? $this->runPostInstall($result->alias) : ['ran' => false, 'error' => null];
 
         Log::info('ModuleManager installed module: ' . $result->alias);
+
+        return $postInstall;
+    }
+
+    private function installedResponse(InstallResult $result, array $postInstall)
+    {
+        $response = redirect()->back()->with('success', __('Installed module: :name', ['name' => $result->name]));
+
+        if ($postInstall['error'] !== null) {
+            return $response->withErrors(['module' => __(
+                'FreeScout\'s module install step failed: :error. Run "php artisan freescout:module-install :alias" and check the logs.',
+                ['error' => $postInstall['error'], 'alias' => $result->alias]
+            )]);
+        }
+
+        // An already active module was replaced in place and stays active.
+        return $postInstall['ran']
+            ? $response
+            : $response->with('warning', __('Please enable the module from the Modules page.'));
+    }
+
+    /**
+     * Runs core's `freescout:module-install <alias>` for an active module
+     * that was just replaced, as core's own updater does. Inactive modules
+     * are left inactive.
+     *
+     * @return array{ran: bool, error: ?string}
+     */
+    private function runPostInstall(string $alias): array
+    {
+        $runner = new PostInstallRunner(
+            function (string $alias): bool {
+                return (bool) \App\Module::isActive($alias);
+            },
+            function (string $alias): array {
+                $output = new \Symfony\Component\Console\Output\BufferedOutput();
+                $code = Artisan::call('freescout:module-install', ['module_alias' => $alias], $output);
+
+                return [(int) $code, $output->fetch()];
+            }
+        );
+
+        $outcome = $runner->run($alias);
+        if ($outcome['error'] !== null) {
+            Log::warning('ModuleManager post-install failed for ' . $alias . ': ' . $outcome['error']);
+        }
+
+        return $outcome;
     }
 
     private function ensureStorageDir(): string
