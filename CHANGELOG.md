@@ -4,6 +4,37 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Real-FreeScout integration CI workflow and local test scripts covering
+  install, activation, update check, and in-place update on the newest
+  FreeScout release, 1.8.239 and 1.8.231.
+
+### Fixed
+
+- Updating an activated module now works. Modules are installed into the
+  folder FreeScout expects (from the first provider in `module.json`)
+  instead of `Modules/{repo}-{ref}`, so FreeScout no longer renames the
+  folder on activation and the saved folder name no longer goes stale.
+- The "Installed as" badge and the Update button are found by module alias
+  on disk, so they come back for modules installed by earlier versions.
+- Update and re-Install replace the module in place with a rollback if the
+  swap fails, instead of creating a second folder with the same module
+  name. Duplicate `{repo}-...` folders left by earlier versions are removed
+  after a successful update.
+- Updating an active module runs `freescout:module-install` (migrations and
+  public symlink) as FreeScout's own updater does, and reports a failure
+  instead of plain success.
+- A ZIP can no longer overwrite a module this saved repository did not
+  install, replace `Modules/ModuleManager`, or update a module under a
+  different alias.
+
+### Changed
+
+- Re-reviewed all 27 catalog entries, added commit SHAs, and removed ten.
+
 ## [1.3.3] - 2026-09-05
 
 ### Added

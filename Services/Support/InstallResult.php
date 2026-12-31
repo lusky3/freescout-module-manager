@@ -10,6 +10,9 @@ class InstallResult
     public ?string $folder;
     public ?string $error;
 
+    /** @var string[] Non-fatal problems, such as leftover folders that could not be removed. */
+    public array $warnings = [];
+
     public function __construct(bool $success, ?string $alias = null, ?string $name = null, ?string $folder = null, ?string $error = null)
     {
         $this->success = $success;
