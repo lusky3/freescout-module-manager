@@ -56,11 +56,9 @@ jobs:
       # "ModuleManager/", matching this module's alias and real install
       # path (Modules/ModuleManager) -- see this plan's Global
       # Constraints for why that sidesteps a FreeScout-core special case
-      # that would otherwise apply here. git archive only includes
-      # git-tracked files at this ref, so vendor/, docs/, and everything
-      # else this repo's .gitignore excludes are automatically absent --
-      # identical in shape to what this module's own GithubRepoFetcher
-      # already downloads for every other module it installs.
+      # that would otherwise apply here. git archive honors .gitattributes
+      # export-ignore rules, so test suites, CI workflows, and local helper
+      # scripts are excluded from the release archive.
       - name: Build the self-update archive
         run: git archive --format=zip --prefix=ModuleManager/ "$TAG_NAME" -o freescout-module-manager.zip
 

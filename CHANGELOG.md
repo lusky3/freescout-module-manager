@@ -6,6 +6,12 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- Real-FreeScout integration CI workflow and local test scripts covering
+  install, activation, update check, and in-place update on the newest
+  FreeScout release and 1.8.239.
+
 ### Fixed
 
 - Updating an activated module now works. Modules are installed into the
