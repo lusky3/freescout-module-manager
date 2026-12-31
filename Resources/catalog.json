@@ -90,21 +90,6 @@
         "review_notes": "Its only outbound call is a Guzzle POST to a per-mailbox admin-configured webhook URL (sending customer, conversation, and viewing agent metadata), with the AJAX route gated behind auth, roles, and mailbox-access checks. No obfuscation or undisclosed network access; client JS attaches the page CSP nonce to scripts returned by the webhook, so only point it at a trusted endpoint."
     },
     {
-        "owner": "calebbaker194",
-        "repo": "Freescout-Twilio",
-        "ref": "main",
-        "name": "Twilio Integeration",
-        "description": "Connects Twilio SMS and MMS to FreeScout via a mailbox-configured webhook.",
-        "author_name": "Caleb Baker",
-        "stars": 0,
-        "last_pushed_at": "2022-12-02T15:21:34Z",
-        "license": "MIT",
-        "screenshot_url": null,
-        "reviewed_at": "2026-12-31",
-        "reviewed_commit": "8fa7f230afdab941377c95ecf60d20ab51089a1e",
-        "review_notes": "Admin settings routes require auth and admin role middleware, vendor/ dependencies are bundled in the repo, and outbound calls target Twilio's API plus MMS media URLs from inbound webhooks. Note that credentials are stored in mailbox metadata, module.json references an external icon URL, and the outbound reply hook references an undefined $mailbox variable."
-    },
-    {
         "owner": "tombruton87",
         "repo": "freescout-mail365",
         "ref": "main",
