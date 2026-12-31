@@ -91,7 +91,7 @@ class ZipModuleExtractor
         $backup = null;
         $error = is_string($staged) ? $staged : $this->install($staged, $backup);
         if ($error !== null) {
-            return InstallResult::fail($error);
+            return new InstallResult(false, null, null, null, $error);
         }
 
         $result = InstallResult::ok($staged['info']['alias'], $staged['info']['name'], $staged['folder']);

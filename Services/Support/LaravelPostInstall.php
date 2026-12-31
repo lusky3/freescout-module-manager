@@ -20,7 +20,10 @@ class LaravelPostInstall
 
     public function isActive(string $alias): bool
     {
-        return (bool) \App\Module::isActive($alias);
+        // Reads the same `modules.active` flag App\Module::isActive() does
+        // (core keeps it in the database, not in module.json), straight from
+        // the table so a flag changed earlier in this request is seen.
+        return (bool) (new \App\Module())->newQuery()->where('alias', $alias)->value('active');
     }
 
     /**

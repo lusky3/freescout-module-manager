@@ -27,9 +27,13 @@ trait ModuleInstallFixtures
             new \RecursiveDirectoryIterator($this->workDir, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST
         );
+        $files = [];
+        $dirs = [];
         foreach ($items as $item) {
-            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+            $item->isDir() ? $dirs[] = $item->getPathname() : $files[] = $item->getPathname();
         }
+        array_map('unlink', $files);
+        array_map('rmdir', $dirs);
         rmdir($this->workDir);
     }
 
