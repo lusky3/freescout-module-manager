@@ -109,10 +109,11 @@ LD_LIBRARY_PATH="$PG_NATIVE/lib" "$PG_NATIVE/bin/pg_ctl" \
     -l "$WORK_DIR/pg.log" start >/dev/null
 PG_STARTED=1
 
-"$PHP_BIN" -r '
-    $pdo = new PDO("pgsql:host=127.0.0.1;port=" . $argv[1] . ";dbname=postgres", "fs", "");
-    $pdo->exec("CREATE DATABASE fsdb");
-' "$PG_PORT"
+"$PHP_BIN" -- "$PG_PORT" <<'PHP'
+<?php
+$pdo = new PDO('pgsql:host=127.0.0.1;port=' . $argv[1] . ';dbname=postgres', 'fs', '');
+$pdo->exec('CREATE DATABASE fsdb');
+PHP
 
 export WORK_DIR
 export FREESCOUT_DIR="$WORK_DIR/fs"

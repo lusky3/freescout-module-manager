@@ -24,10 +24,10 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-3306}"
 DB_DATABASE="${DB_DATABASE:-freescout}"
 DB_USERNAME="${DB_USERNAME:-freescout}"
-DB_PASSWORD="${DB_PASSWORD:-freescout}"
+DB_PASSWORD="${DB_PASSWORD:-}"
 
 ADMIN_EMAIL="${ADMIN_EMAIL:-t@example.com}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-password123}"
+ADMIN_CRED_FILE="${ADMIN_CRED_FILE:-$WORK_DIR/admin.cred}"
 PHP_BIN="${PHP_BIN:-php}"
 
 log_infra_error() {
@@ -95,31 +95,32 @@ fi
 TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
 if [ -n "$TOKEN" ]; then
     PROVIDER_FILE="$FREESCOUT_DIR/Modules/ModuleManager/Providers/ModuleManagerServiceProvider.php"
-    "$PHP_BIN" -r '
-        $path = $argv[1];
-        $src = file_get_contents($path);
-        if ($src === false) {
-            fwrite(STDERR, "Could not read provider file.\n");
-            exit(1);
-        }
-        $count = 0;
-        $clientExpr = "new Client([\"headers\" => [\"Authorization\" => \"Bearer \" . getenv(\"INTEGRATION_GH_TOKEN\")]])";
-        foreach (["GithubRepoResolver", "UpdateChecker"] as $class) {
-            $needle = "new {$class}(new Client())";
-            $replacement = "new {$class}({$clientExpr})";
-            $n = 0;
-            $src = str_replace($needle, $replacement, $src, $n);
-            $count += $n;
-        }
-        if ($count !== 2) {
-            fwrite(STDERR, "Expected to patch 2 GitHub API clients in test copy, patched {$count}.\n");
-            exit(1);
-        }
-        if (file_put_contents($path, $src) === false) {
-            fwrite(STDERR, "Could not write patched provider file.\n");
-            exit(1);
-        }
-    ' "$PROVIDER_FILE"
+    "$PHP_BIN" -- "$PROVIDER_FILE" <<'PHP'
+<?php
+$path = $argv[1];
+$src = file_get_contents($path);
+if ($src === false) {
+    fwrite(STDERR, "Could not read provider file.\n");
+    exit(1);
+}
+$count = 0;
+$clientExpr = 'new Client(["headers" => ["Authorization" => "Bearer " . getenv("INTEGRATION_GH_TOKEN")]])';
+foreach (['GithubRepoResolver', 'UpdateChecker'] as $class) {
+    $needle = "new {$class}(new Client())";
+    $replacement = "new {$class}({$clientExpr})";
+    $n = 0;
+    $src = str_replace($needle, $replacement, $src, $n);
+    $count += $n;
+}
+if ($count !== 2) {
+    fwrite(STDERR, "Expected to patch 2 GitHub API clients in test copy, patched {$count}.\n");
+    exit(1);
+}
+if (file_put_contents($path, $src) === false) {
+    fwrite(STDERR, "Could not write patched provider file.\n");
+    exit(1);
+}
+PHP
     "$PHP_BIN" -l "$PROVIDER_FILE" >/dev/null
     printf 'Patched test copy of ModuleManagerServiceProvider.php to authenticate api.github.com calls.\n'
 fi
@@ -127,51 +128,76 @@ fi
 cd "$FREESCOUT_DIR"
 cp .env.example .env
 
-"$PHP_BIN" -r '
-    $envPath = $argv[1];
-    $updates = [
-        "APP_URL" => $argv[2],
-        "DB_CONNECTION" => $argv[3],
-        "DB_HOST" => $argv[4],
-        "DB_PORT" => $argv[5],
-        "DB_DATABASE" => $argv[6],
-        "DB_USERNAME" => $argv[7],
-        "DB_PASSWORD" => $argv[8],
-    ];
-    $content = file_get_contents($envPath);
-    if ($content === false) {
-        fwrite(STDERR, "Could not read .env\n");
-        exit(1);
-    }
-    foreach ($updates as $key => $val) {
-        $pattern = "/^" . preg_quote($key, "/") . "=.*/m";
-        $line = $key . "=" . $val;
-        if (preg_match($pattern, $content)) {
-            $content = preg_replace($pattern, str_replace(["\\", "$"], ["\\\\", "\\$"], $line), $content, 1);
-        } else {
-            $content .= "\n" . $line . "\n";
-        }
-    }
-    file_put_contents($envPath, $content);
-' "$FREESCOUT_DIR/.env" \
+"$PHP_BIN" -- \
+    "$FREESCOUT_DIR/.env" \
     "http://${APP_HOST}:${APP_PORT}" \
     "$DB_CONNECTION" \
     "$DB_HOST" \
     "$DB_PORT" \
     "$DB_DATABASE" \
     "$DB_USERNAME" \
-    "$DB_PASSWORD"
+    "$DB_PASSWORD" <<'PHP'
+<?php
+$envPath = $argv[1];
+$updates = [
+    'APP_URL' => $argv[2],
+    'DB_CONNECTION' => $argv[3],
+    'DB_HOST' => $argv[4],
+    'DB_PORT' => $argv[5],
+    'DB_DATABASE' => $argv[6],
+    'DB_USERNAME' => $argv[7],
+    'DB_PASSWORD' => $argv[8],
+];
+$content = file_get_contents($envPath);
+if ($content === false) {
+    fwrite(STDERR, "Could not read .env\n");
+    exit(1);
+}
+foreach ($updates as $key => $val) {
+    $pattern = '/^' . preg_quote($key, '/') . '=.*/m';
+    $line = $key . '=' . $val;
+    if (preg_match($pattern, $content)) {
+        $content = preg_replace($pattern, str_replace(['\\', '$'], ['\\\\', '\\$'], $line), $content, 1);
+    } else {
+        $content .= "\n" . $line . "\n";
+    }
+}
+file_put_contents($envPath, $content);
+PHP
+
+if [ -n "${ADMIN_PASSWORD:-}" ]; then
+    ADMIN_SECRET="$ADMIN_PASSWORD"
+else
+    ADMIN_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+fi
+umask 077
+printf '%s\n' "$ADMIN_SECRET" > "$ADMIN_CRED_FILE"
+umask 022
 
 printf 'Generating app key, migrating database, and creating admin user...\n'
 "$PHP_BIN" artisan key:generate --force >/dev/null
 "$PHP_BIN" artisan migrate --force >/dev/null
-"$PHP_BIN" artisan freescout:create-user \
-    --role=admin \
-    --firstName=Integration \
-    --lastName=Admin \
-    --email="$ADMIN_EMAIL" \
-    --password="$ADMIN_PASSWORD" \
-    --no-interaction >/dev/null
+"$PHP_BIN" -- "$FREESCOUT_DIR" "$ADMIN_EMAIL" "$ADMIN_CRED_FILE" <<'PHP'
+<?php
+chdir($argv[1]);
+require $argv[1] . '/vendor/autoload.php';
+$app = require $argv[1] . '/bootstrap/app.php';
+$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+$kernel->bootstrap();
+$secret = trim((string) file_get_contents($argv[3]));
+$exitCode = $kernel->call('freescout:create-user', [
+    '--role' => 'admin',
+    '--firstName' => 'Integration',
+    '--lastName' => 'Admin',
+    '--email' => $argv[2],
+    '--password' => $secret,
+    '--no-interaction' => true,
+]);
+if ($exitCode !== 0) {
+    fwrite(STDERR, "freescout:create-user failed with exit code {$exitCode}\n");
+    exit($exitCode);
+}
+PHP
 
 SERVER_LOG="$WORK_DIR/server.log"
 PID_FILE="$WORK_DIR/server.pid"

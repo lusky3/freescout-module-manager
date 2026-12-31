@@ -22,7 +22,15 @@ APP_PORT="${APP_PORT:-8099}"
 BASE_URL="http://${APP_HOST}:${APP_PORT}"
 
 ADMIN_EMAIL="${ADMIN_EMAIL:-t@example.com}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-password123}"
+ADMIN_CRED_FILE="${ADMIN_CRED_FILE:-$WORK_DIR/admin.cred}"
+if [ -n "${ADMIN_PASSWORD:-}" ]; then
+    ADMIN_SECRET="$ADMIN_PASSWORD"
+elif [ -f "$ADMIN_CRED_FILE" ]; then
+    ADMIN_SECRET="$(cat "$ADMIN_CRED_FILE")"
+else
+    printf '[ASSERTION FAILED] ADMIN_PASSWORD not set and %s not found.\n' "$ADMIN_CRED_FILE" >&2
+    exit 1
+fi
 
 TARGET_OWNER="${TARGET_OWNER:-lusky3}"
 TARGET_REPO="${TARGET_REPO:-freescout-quiet-autoclosed}"
@@ -262,7 +270,7 @@ LOGIN_TOKEN="$(get_csrf_from "login")"
 LOGIN_CODE="$(curl -sS --max-time 30 -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
     --data-urlencode "_token=${LOGIN_TOKEN}" \
     --data-urlencode "email=${ADMIN_EMAIL}" \
-    --data-urlencode "password=${ADMIN_PASSWORD}" \
+    --data-urlencode "password=${ADMIN_SECRET}" \
     -D "$RESP_HEADERS" -o /dev/null -w '%{http_code}' \
     "${BASE_URL}/login")"
 
