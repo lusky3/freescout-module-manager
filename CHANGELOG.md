@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Re-reviewed the module catalog, added commit SHAs, and removed four entries.
+
 ## [1.3.3] - 2026-09-05
 
 ### Added

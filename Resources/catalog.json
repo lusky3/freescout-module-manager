@@ -1,31 +1,18 @@
 [
     {
-        "owner": "presswizards",
-        "repo": "FreeScoutGPT",
-        "ref": "main",
-        "name": "FreeScoutGPT",
-        "description": "Draft ChatGPT-powered replies and summaries inside conversations, with support for multiple models.",
-        "author_name": "5 Star Plugins",
-        "stars": 38,
-        "last_pushed_at": "2026-04-14T11:51:09Z",
-        "license": "MIT",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-23",
-        "review_notes": "module.json and the main service provider read cleanly, with no obfuscation or undisclosed outbound calls. This free version's module.json links to a paid \"Pro\" upgrade at 5starplugins.com, which is disclosed here, not hidden in the code."
-    },
-    {
         "owner": "avenjamin",
         "repo": "freescout-Themes-Module",
         "ref": "main",
         "name": "Themes",
-        "description": "Adds a handful of custom color themes for the FreeScout admin UI.",
+        "description": "Adds preset color themes and a custom color picker for the FreeScout UI.",
         "author_name": "Ben Perry",
         "stars": 14,
-        "last_pushed_at": "2026-07-16T07:08:47Z",
+        "last_pushed_at": "2026-12-15T04:15:34Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-23",
-        "review_notes": "Service provider only touches CSS/theme settings and writes its own compiled stylesheet to its own Public/css directory. No network calls, no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "05fb2efa289dbe12f7d37e521377803be95ceda2",
+        "review_notes": "Service provider manages preset and custom #rrggbb theme colors through FreeScout's admin settings hooks and compiles Resources/css/theme.css.php into its own Public/css/theme.css file. No network calls, no obfuscation, and custom color inputs are hex-validated before writing CSS."
     },
     {
         "owner": "darktohka",
@@ -35,10 +22,11 @@
         "description": "Posts new-ticket and customer-reply notifications to a Discord channel through a webhook URL you configure.",
         "author_name": null,
         "stars": 10,
-        "last_pushed_at": "2026-07-15T01:33:36Z",
+        "last_pushed_at": "2025-02-11T21:10:07Z",
         "license": null,
         "screenshot_url": null,
         "reviewed_at": "2026-07-23",
+        "reviewed_commit": "47995eba625e1f7f083bcb76ce670bbba151ad1d",
         "review_notes": "A curl POST to the admin-configured Discord webhook_url is the only outbound call, matching the module's stated purpose rather than hiding anything. No obfuscation, and no license file was in the repo at review time."
     },
     {
@@ -49,25 +37,12 @@
         "description": "Adds a \"Following\" folder that lists conversations you've chosen to follow.",
         "author_name": "Ben Perry",
         "stars": 8,
-        "last_pushed_at": "2025-05-15T04:43:00Z",
+        "last_pushed_at": "2023-04-24T12:00:50Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-07-23",
+        "reviewed_commit": "283d05dbfd2cdd85c6d6a5c7115d5b983ac8f8fa",
         "review_notes": "Pure database/folder-filtering logic, no network calls at all, no obfuscation."
-    },
-    {
-        "owner": "LJPc-solutions",
-        "repo": "freescout-calendar-module",
-        "ref": "main",
-        "name": "LJPc calendar module",
-        "description": "Adds a calendar to FreeScout with support for external ICS and CalDAV calendars.",
-        "author_name": "LJPc solutions",
-        "stars": 30,
-        "last_pushed_at": "2026-07-23T13:55:09Z",
-        "license": "AGPL-3.0",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "review_notes": "A scheduled command fetches ICS/CalDAV URLs an admin enters per calendar, which is exactly the module's stated purpose. No eval, no obfuscation, and no undisclosed calls turned up."
     },
     {
         "owner": "dmemsm",
@@ -76,11 +51,12 @@
         "name": "HostetskiGPT",
         "description": "Drafts a GPT reply to a conversation from a thread menu button, using a per-mailbox OpenAI API key.",
         "author_name": "Hostetski (dmemsm)",
-        "stars": 29,
+        "stars": 30,
         "last_pushed_at": "2023-12-06T15:29:41Z",
         "license": "MIT",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "1c659d18eecddfc8c42bc5dd6e8db78e44740bf7",
         "review_notes": "The one outbound call goes to OpenAI's chat completions endpoint, using an admin-entered per-mailbox API key. Nothing else reaches the network, no obfuscation, no other credential access."
     },
     {
@@ -91,10 +67,11 @@
         "description": "Looks for unsubscribe headers on incoming messages and adds a one-click unsubscribe link to the conversation.",
         "author_name": "aarhus",
         "stars": 9,
-        "last_pushed_at": "2026-07-24T15:01:05Z",
+        "last_pushed_at": "2026-08-08T06:58:24Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "8f3b40256576466746905afba25565405e41dad3",
         "review_notes": "Its one outbound call parses the URL from the email's own List-Unsubscribe header and sends a click-gated request to it, which is inherent to one-click unsubscribe rather than a hidden call. There's some leftover debug logging, but nothing that exfiltrates data."
     },
     {
@@ -104,11 +81,12 @@
         "name": "Stripe",
         "description": "Shows a customer's Stripe subscriptions and invoices on their conversation profile.",
         "author_name": "Tareq Hasan / weDevsOfficial",
-        "stars": 8,
+        "stars": 9,
         "last_pushed_at": "2023-10-04T10:35:44Z",
         "license": "MIT (module.json declares AGPL-3.0, a metadata mismatch, not a security issue)",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "fc4bbc03397e88bb9897d664af0bf936a11c7187",
         "review_notes": "All outbound calls go to Stripe's own API, authenticated with an admin-entered secret key that's encrypted at rest. No obfuscation turned up, and nothing calls out anywhere undisclosed."
     },
     {
@@ -118,11 +96,12 @@
         "name": "Unassigned Count",
         "description": "Displays the number of unassigned conversations in the mailbox menu.",
         "author_name": "Ben Perry",
-        "stars": 7,
+        "stars": 8,
         "last_pushed_at": "2023-04-24T12:00:12Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "be157ebe90d3614216b9cffa81619ec86795c128",
         "review_notes": "Purely reads a folder count and echoes it into the mailbox menu. No network calls, no obfuscation."
     },
     {
@@ -137,6 +116,7 @@
         "license": "GPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "6e939db7d6c828d1510003715d3f970284d0fc13",
         "review_notes": "Every outbound call targets the SSO/SLO endpoints and certificate an admin configures in the module's own settings section. No obfuscation, no undisclosed calls, no credential exfiltration."
     },
     {
@@ -146,11 +126,12 @@
         "name": "seven",
         "description": "Sends SMS replies through the seven.io SMS gateway, published by seven.io itself.",
         "author_name": "seven communications GmbH & Co. KG",
-        "stars": 1,
+        "stars": 2,
         "last_pushed_at": "2026-05-26T13:10:43Z",
         "license": "MIT",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "ed3e33bba1fc0efd71dfec53ad1d711198446d80",
         "review_notes": "The one outbound call reaches seven.io's own SMS API, using an admin-entered, encrypted API key, which is the module's disclosed purpose. No obfuscation, no other network access."
     },
     {
@@ -165,21 +146,8 @@
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "17f7d3d950037cba03ff6fd8bf79636696c1428e",
         "review_notes": "Just an admin-gated toggle flag consumed elsewhere in FreeScout's own mail fetching. No network calls, no obfuscation."
-    },
-    {
-        "owner": "Wouter0100",
-        "repo": "freescout-postal",
-        "ref": "main",
-        "name": "Postal",
-        "description": "Adds Postal (a self-hosted mail server) as an inbound mail protocol via an HTTP webhook endpoint.",
-        "author_name": "Wouter0100 (Cloudbear)",
-        "stars": 2,
-        "last_pushed_at": "2025-06-25T10:09:27Z",
-        "license": "MIT (module.json declares AGPL-3.0, a metadata mismatch, not a security issue)",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "review_notes": "It registers one inbound webhook route that decodes Postal's own base64-wrapped message payload, which is the module's stated purpose rather than obfuscation. No outbound calls, no credential exfiltration."
     },
     {
         "owner": "fulldecent",
@@ -188,12 +156,13 @@
         "name": "Sidebar Webhook",
         "description": "Asynchronously injects HTML from your own server into conversation sidebars.",
         "author_name": "William Entriken (fulldecent)",
-        "stars": 33,
-        "last_pushed_at": "2026-04-01T20:45:26Z",
+        "stars": 36,
+        "last_pushed_at": "2026-12-23T22:28:36Z",
         "license": "MIT",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "review_notes": "Its only outbound call is a POST to an admin-configured URL, gated behind an admin-only settings route, exactly the module's stated purpose. No obfuscation, no other network access."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "0a26e9f066e330043eb627e49cab9477579879f3",
+        "review_notes": "Its only outbound call is a Guzzle POST to a per-mailbox admin-configured webhook URL (sending customer, conversation, and viewing agent metadata), with the AJAX route gated behind auth, roles, and mailbox-access checks. No obfuscation or undisclosed network access; client JS attaches the page CSP nonce to scripts returned by the webhook, so only point it at a trusted endpoint."
     },
     {
         "owner": "calebbaker194",
@@ -207,6 +176,7 @@
         "license": "MIT",
         "screenshot_url": null,
         "reviewed_at": "2026-07-28",
+        "reviewed_commit": "8fa7f230afdab941377c95ecf60d20ab51089a1e",
         "review_notes": "Outbound calls are to Twilio's own API using an admin-entered account SID/token, plus following redirects on MMS media links Twilio itself supplies in its webhook payload. No obfuscation, no other network access."
     },
     {
@@ -216,26 +186,13 @@
         "name": "Mail365",
         "description": "Send and receive emails via the Microsoft 365 Graph API instead of SMTP/IMAP.",
         "author_name": "tombruton87",
-        "stars": 9,
+        "stars": 11,
         "last_pushed_at": "2026-07-26T22:39:23Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-08-14",
+        "reviewed_commit": "949fa522c2c46c7d1209a9ea994d1b5b8db602bc",
         "review_notes": "All outbound calls go to Microsoft Graph API endpoints, using OAuth credentials an admin configures per mailbox. No obfuscation: what looked odd at first was just a client-side JWT payload decode of its own access token, not a signature bypass."
-    },
-    {
-        "owner": "LJPc-solutions",
-        "repo": "freescout-internal-conversations-module",
-        "ref": "master",
-        "name": "Internal Conversations",
-        "description": "Create internal conversations between users with support for teams and mentions.",
-        "author_name": "LJPc solutions",
-        "stars": 12,
-        "last_pushed_at": "2026-08-03T08:53:54Z",
-        "license": "AGPL-3.0",
-        "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "It's plain database CRUD for team/mention-based internal conversations, wired through standard FreeScout hooks. No network calls, no obfuscation."
     },
     {
         "owner": "AdamCoffeeOverflow",
@@ -244,12 +201,13 @@
         "name": "AdamSmartSearchUI",
         "description": "Unified FreeScout search with a fast default path, opt-in message-content search, permission-safe filters, deleted-state badges, and page-only bulk actions.",
         "author_name": "AdamCoffeeOverflow",
-        "stars": 10,
-        "last_pushed_at": "2026-08-11T15:06:25Z",
+        "stars": 9,
+        "last_pushed_at": "2026-12-13T15:43:06Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "The search logic is entirely local database filtering; nothing calls out to an external search API, and there's no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "e13ae49175c87da5dd442801275d66ce8764bbef",
+        "review_notes": "All search, suggestion, custom-field, and bulk-action routes require authentication and mailbox or conversation permission checks, using parameterized local database queries plus a read-only artisan health command. No outbound network calls, no obfuscation, and module.json update URLs point to this GitHub repository."
     },
     {
         "owner": "AdamCoffeeOverflow",
@@ -258,12 +216,13 @@
         "name": "Ticket Aging Colors",
         "description": "Adds a left-side color bar on ticket rows based on how long Active tickets have been waiting, with per-mailbox thresholds and optional breathing effect.",
         "author_name": "AdamCoffeeOverflow",
-        "stars": 8,
-        "last_pushed_at": "2026-07-20T20:27:29Z",
+        "stars": 10,
+        "last_pushed_at": "2026-12-15T00:03:41Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "This is CSS/UI logic driven by conversation timestamps already in the database. No network calls, no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "c5e6beb0159a890f9fbfcb663f3b183976dc587d",
+        "review_notes": "Pure CSS/UI and local database timestamp logic covering the conversation list, open-ticket sidebar, and admin-only global mailbox settings. The ConvListAging view composer only hashes FreeScout's local conv_list template before swapping to a module-owned view, with no outbound network calls or obfuscation."
     },
     {
         "owner": "AdamCoffeeOverflow",
@@ -272,12 +231,13 @@
         "name": "OverflowAchievement",
         "description": "Gamified achievements, levels, and motivational quotes for FreeScout users.",
         "author_name": "AdamCoffeeOverflow",
-        "stars": 6,
-        "last_pushed_at": "2026-08-12T12:19:46Z",
+        "stars": 5,
+        "last_pushed_at": "2026-12-13T15:31:01Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "Quotes and achievement data are a local, static config file, not a remote API. No network calls, no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "43c8e8c6bc4e636da9487c9b606eb17538886b92",
+        "review_notes": "Achievement definitions, quotes, and XP tracking run locally against FreeScout's database and static PHP config files, with admin management routes gated by isAdmin() and validated custom icon uploads stored on Laravel's public disk. No outbound network calls, no eval, and no obfuscation."
     },
     {
         "owner": "rabsym",
@@ -287,11 +247,12 @@
         "description": "Schedule and automate recurring conversations: periodic reminders, maintenance notices, or follow-ups on daily, weekly, monthly, quarterly, or yearly frequencies.",
         "author_name": "Raimundo Alba",
         "stars": 4,
-        "last_pushed_at": "2026-06-02T06:52:19Z",
-        "license": "GPL-3.0",
+        "last_pushed_at": "2026-12-23T19:08:00Z",
+        "license": "GPL-3.0 (module.json declares MIT, a metadata mismatch, not a security issue)",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "The scheduling logic sits entirely on top of FreeScout's own conversation model. No outbound network calls, no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "14556696ef940c9a704ff43af557ac8a1f0d3745",
+        "review_notes": "All 12 routes enforce authentication, roles, and per-mailbox permission checks, and message bodies are purified with Helper::purifyHtml() on save, render, and send while escaping template variables. Scheduling runs purely on FreeScout's own models with no outbound network calls, shell execution, or obfuscation."
     },
     {
         "owner": "rabsym",
@@ -301,11 +262,12 @@
         "description": "Blocks dangerous file attachments with role-based control, customizable notifications, and audit logging.",
         "author_name": "Raimundo Alba",
         "stars": 7,
-        "last_pushed_at": "2026-04-25T20:39:06Z",
+        "last_pushed_at": "2026-12-19T17:52:54Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "Shells out to unrar/archive tools to inspect attachment contents; every path is passed through escapeshellarg(), no injectable concatenation found. No obfuscation, no outbound network calls."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "1738f3046e0128f1f48259c71a6f8da11960d67c",
+        "review_notes": "Hooks into FreeScout's post-auth response filter so attachment blocking and archive scanning only run after FreeScout validates the download, using the stored database filename rather than the URL. RAR scanning invokes unrar/unrar-free with escapeshellarg(), -- option terminators, zip-slip path checks, and size/entry limits; no obfuscation or outbound network calls."
     },
     {
         "owner": "rabsym",
@@ -319,6 +281,7 @@
         "license": "AGPL-3.0",
         "screenshot_url": null,
         "reviewed_at": "2026-08-14",
+        "reviewed_commit": "58f9fe2c7bb1fb43989344b40dc729bbb0d977ee",
         "review_notes": "Launches FreeScout's own artisan fetch-emails command in the background for one mailbox, admin-gated and built with escapeshellarg()/escapeshellcmd() throughout. No obfuscation, no outbound network calls."
     },
     {
@@ -329,11 +292,12 @@
         "description": "Adds connectivity of Ameise CRM to FreeScout.",
         "author_name": "Neetu",
         "stars": 2,
-        "last_pushed_at": "2026-08-04T21:22:44Z",
+        "last_pushed_at": "2026-12-22T14:05:34Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "All outbound calls go to Ameise CRM's own hardcoded test/prod API endpoints, matching the module's stated single-vendor integration purpose (the same pattern as this catalog's Stripe/Twilio entries). No obfuscation, though it's only useful to Ameise CRM customers."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "88cbb10d5283651b0ba388eeaf70a9400ac2f560",
+        "review_notes": "All outbound calls target Ameise CRM and Dionera's OAuth, employee, and customer-archives API endpoints (with an admin-configurable archive API URL), and per-user OAuth tokens are encrypted at rest, refreshed under file locks, and protected by session-bound OAuth state. All routes enforce authentication and per-conversation mailbox access (admin-only for failure retries), with no production shell execution or obfuscation."
     },
     {
         "owner": "AdamCoffeeOverflow",
@@ -342,12 +306,13 @@
         "name": "Mailbox Auto-Distributor",
         "description": "Automatically assigns new mailbox conversations to a selected assignee pool using round-robin or least-open distribution.",
         "author_name": "AdamCoffeeOverflow",
-        "stars": 3,
-        "last_pushed_at": "2026-08-11T14:30:42Z",
+        "stars": 4,
+        "last_pushed_at": "2026-12-13T15:11:28Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "It's assignment logic layered over FreeScout's own conversation/user models, nothing more. No network calls, no obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "ad5e0024019c82ddc175c4eb658ba95f1e53ad5b",
+        "review_notes": "Queue-backed conversation assignment logic layered over FreeScout's own models, with dedicated per-mailbox settings routes gated behind auth and updateSettings authorization. No outbound network calls, no raw SQL input concatenation, and no obfuscation."
     },
     {
         "owner": "losimo",
@@ -356,12 +321,13 @@
         "name": "MetaWhatsApp",
         "description": "WhatsApp Business channel via Meta Cloud API.",
         "author_name": "losimo",
-        "stars": 2,
-        "last_pushed_at": "2026-08-02T20:30:22Z",
+        "stars": 9,
+        "last_pushed_at": "2026-12-29T15:23:35Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
-        "review_notes": "All outbound calls go to Meta's own Graph API for WhatsApp Business, using an admin-configured access token, which is the module's stated purpose. No obfuscation."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "6f1dc671641caace017a601bc0089358ed2d8f53",
+        "review_notes": "All outbound HTTP calls go via cURL with enforced TLS verification to Meta's Graph API (plus Meta-supplied media download URLs) using admin-configured tokens encrypted at rest. Management routes are admin-gated, conversation actions check FreeScout's viewCached policy and HMAC-signed template tokens, and the stateless webhook verifies Meta's X-Hub-Signature-256 HMAC fail-closed before queuing inbound jobs."
     },
     {
         "owner": "lusky3",
@@ -371,10 +337,11 @@
         "description": "Suppresses the \"new conversation\" notification for tickets an automatic Workflow has already closed.",
         "author_name": "lusky3",
         "stars": 0,
-        "last_pushed_at": "2026-09-04T21:53:35Z",
+        "last_pushed_at": "2026-12-30T11:43:33Z",
         "license": "MIT",
         "screenshot_url": null,
-        "reviewed_at": "2026-09-04",
-        "review_notes": "There are no network calls anywhere in this module; it reads a conversation's closed status from the local database and drops notification recipients through FreeScout's own Eventy hooks. No eval, no obfuscation, no filesystem writes outside its own directory."
+        "reviewed_at": "2026-12-31",
+        "reviewed_commit": "4c3da1854df3c9a6a4e65a39ebb66f9eba799f20",
+        "review_notes": "There are no network calls anywhere in this module; it reads a conversation's closed status and workflow user ID from the local database via Eloquent and drops notification recipients through FreeScout's own Eventy hooks. No routes, no eval, no obfuscation, no filesystem writes, and module.json update URLs point to this repo's own GitHub Releases."
     }
 ]
