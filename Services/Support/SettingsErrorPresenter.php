@@ -49,7 +49,10 @@ final class SettingsErrorPresenter
      */
     public static function generalErrorKeys(array $errorKeys): array
     {
-        $handledErrorFields = array_merge(self::REPO_FIELDS, [self::GITHUB_URL_FIELD, self::GITHUB_TOKEN_FIELD, 'module_zip']);
+        $handledErrorFields = array_merge(
+            self::REPO_FIELDS,
+            [self::GITHUB_URL_FIELD, self::GITHUB_TOKEN_FIELD, 'module_zip']
+        );
 
         return array_values(array_diff($errorKeys, $handledErrorFields));
     }

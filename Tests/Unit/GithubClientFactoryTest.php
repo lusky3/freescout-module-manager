@@ -23,7 +23,7 @@ class GithubClientFactoryTest extends TestCase
      */
     private function transport(array $script): callable
     {
-        return function (RequestInterface $request, array $options) use ($script) {
+        return function (RequestInterface $request) use ($script) {
             $this->wire[] = $request;
             $url = (string) $request->getUri();
             $response = $script[$url] ?? new Response(404);

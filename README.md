@@ -32,22 +32,38 @@ Every saved row also gets a Check for Updates button. It looks for a tagged rele
 
 ## Private repos and higher rate limits (optional GitHub token)
 
-Without a token, only public repositories work, and GitHub allows 60 anonymous API requests an hour, shared by everything on your server's IP address. Under "GitHub access" on the settings page, admins can save a token to install private repos and raise that limit. With no token, everything behaves as before.
+Without a token, only public repositories work, and GitHub allows 60 anonymous
+API requests an hour, shared by everything on your server's IP address. Under
+"GitHub access" on the settings page, admins can save a token to install private
+repos and raise that limit. With no token, everything behaves as before.
 
 To create a token:
 
-1. On GitHub, go to Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.
-2. Set the resource owner to the account or organization that owns the module repos. An organization may need to allow fine-grained tokens first.
-3. Under "Repository access", choose "Only select repositories" and pick just the repos you want to install.
-4. Under "Repository permissions", set **Contents** to **Read-only**. Metadata (read-only) is added automatically. Grant nothing else.
+1. On GitHub, go to Settings, Developer settings, Personal access tokens,
+   Fine-grained tokens, Generate new token.
+2. Set the resource owner to the account or organization that owns the module
+   repos. An organization may need to allow fine-grained tokens first.
+3. Under "Repository access", choose "Only select repositories" and pick just
+   the repos you want to install.
+4. Under "Repository permissions", set **Contents** to **Read-only**. Metadata
+   (read-only) is added automatically. Grant nothing else.
 5. Set an expiry, generate the token, and paste it into the settings page.
 
 How the token is handled:
 
-- It is stored encrypted with FreeScout's application key and is never sent back to the browser. The page only shows that one is set. Leave the field empty to keep the current token, or paste a new one to replace it. "Remove token" deletes it.
-- If the application key changes, the saved token can no longer be decrypted. It is then ignored (requests go out anonymously) and the page says so. Save a new token or remove the old one.
-- It is sent only to `https://api.github.com`. The download redirects to `codeload.github.com`, and the token is not sent there.
-- With a token, archives come from GitHub's API zipball endpoint. A rejected or expired token, a repo the token cannot see, an organization that blocks the token, and rate limiting each get their own message. A rejected token is never retried without it.
+- It is stored encrypted with FreeScout's application key and is never sent back
+  to the browser. The page only shows that one is set. Leave the field empty to
+  keep the current token, or paste a new one to replace it. "Remove token"
+  deletes it.
+- If the application key changes, the saved token can no longer be decrypted. It
+  is then ignored (requests go out anonymously) and the page says so. Save a new
+  token or remove the old one.
+- It is sent only to `https://api.github.com`. The download redirects to
+  `codeload.github.com`, and the token is not sent there.
+- With a token, archives come from GitHub's API zipball endpoint. A rejected or
+  expired token, a repo the token cannot see, an organization that blocks the
+  token, and rate limiting each get their own message. A rejected token is never
+  retried without it.
 
 ## Module catalog
 
