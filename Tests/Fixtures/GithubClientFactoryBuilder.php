@@ -10,8 +10,6 @@ class GithubClientFactoryBuilder
 {
     public function build(): GithubClientFactory
     {
-        return new GithubClientFactory(function (?callable $handler) {
-            return HandlerStack::create($handler);
-        });
+        return new GithubClientFactory([HandlerStack::class, 'create']);
     }
 }
