@@ -180,7 +180,7 @@ for m in re.finditer(r'<div[^>]*class="[^"]*alert-danger[^"]*"[^>]*>(.*?)</div>'
 PY
 )"
     if [ -n "$alerts" ]; then
-        if printf '%s' "$alerts" | grep -qiE 'rate limit|could not reach github|could not download|github returned http 5|github refused|curl error|timed out|could not resolve host'; then
+        if printf '%s' "$alerts" | grep -qiE 'rate limit|too many requests|could not reach github|could not download|github returned http (429|5[0-9]{2})|github refused|curl error|timed out|could not resolve host'; then
             fail_infra "GitHub or network error during '${step_name}': ${alerts}"
         fi
         fail_assertion "Error alert on settings page after '${step_name}': ${alerts}"
@@ -367,6 +367,18 @@ fi
 printf 'Verified Update button is present (count=%s).\n' "$UPDATE_BTN_COUNT"
 
 # Step 7: Update the module
+# Delete public/modules/<alias> right before updating so the update itself must
+# recreate it via freescout:module-install. This catches a skipped post-install
+# step even when the old symlink would still have pointed at a valid folder.
+PUBLIC_LINK="$FREESCOUT_DIR/public/modules/${TARGET_ALIAS}"
+if [ ! -L "$PUBLIC_LINK" ]; then
+    fail_assertion "Expected symlink at ${PUBLIC_LINK} before update, but it is missing."
+fi
+rm -f "$PUBLIC_LINK"
+if [ -e "$PUBLIC_LINK" ] || [ -L "$PUBLIC_LINK" ]; then
+    fail_assertion "Could not remove ${PUBLIC_LINK} before update."
+fi
+
 printf 'Step 7: Updating %s to %s...\n' "$TARGET_ALIAS" "$LATEST_TARGET_TAG"
 post_modulemanager "app-settings/modulemanager/repos/${REPO_ID}/update"
 
@@ -375,6 +387,22 @@ if [ "$SETTINGS_CODE" != "200" ]; then
     fail_assertion "GET /app-settings/modulemanager after update returned HTTP ${SETTINGS_CODE}."
 fi
 check_settings_alerts "update" "$SETTINGS_HTML"
+
+# Verify the public symlink and public asset BEFORE requesting /modules/list:
+# FreeScout's ModulesController@list calls App\Module::checkSymlinks(), which
+# recreates missing symlinks and would mask a skipped post-install step.
+# GET /app-settings/modulemanager (SettingsController@view) does not repair symlinks.
+if [ ! -L "$PUBLIC_LINK" ] || [ ! -d "$PUBLIC_LINK" ]; then
+    fail_assertion "Expected update to recreate valid symlink at ${PUBLIC_LINK} before /modules/list."
+fi
+
+if [ -n "$TARGET_PUBLIC_ASSET" ]; then
+    ASSET_PATH="${TARGET_PUBLIC_ASSET#/}"
+    ASSET_CODE="$(fetch_page "$ASSET_PATH" "$PAGE_HTML")"
+    if [ "$ASSET_CODE" != "200" ]; then
+        fail_assertion "GET /${ASSET_PATH} returned HTTP ${ASSET_CODE} before /modules/list (expected 200 via public/modules symlink)."
+    fi
+fi
 
 LIST_CODE="$(fetch_page "modules/list" "$PAGE_HTML")"
 if [ "$LIST_CODE" != "200" ]; then
@@ -392,14 +420,6 @@ check_settings_alerts "post-update" "$SETTINGS_HTML"
 POST_UPDATE_BTN_COUNT="$(grep -c "repos/${REPO_ID}/update\"" "$SETTINGS_HTML" || true)"
 if [ "$POST_UPDATE_BTN_COUNT" -ne 0 ]; then
     fail_assertion "Expected Update button count to be 0 after update, got ${POST_UPDATE_BTN_COUNT}."
-fi
-
-if [ -n "$TARGET_PUBLIC_ASSET" ]; then
-    ASSET_PATH="${TARGET_PUBLIC_ASSET#/}"
-    ASSET_CODE="$(fetch_page "$ASSET_PATH" "$PAGE_HTML")"
-    if [ "$ASSET_CODE" != "200" ]; then
-        fail_assertion "GET /${ASSET_PATH} returned HTTP ${ASSET_CODE} (expected 200 via public/modules symlink)."
-    fi
 fi
 
 # Step 9: Verify filesystem, module.json, PHP class loading, active state, symlinks
