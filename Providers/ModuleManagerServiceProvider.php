@@ -2,6 +2,7 @@
 
 namespace Modules\ModuleManager\Providers;
 
+use GuzzleHttp\HandlerStack;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\ViewErrorBag;
@@ -73,6 +74,12 @@ class ModuleManagerServiceProvider extends ServiceProvider
 
         // Every GitHub client comes from GithubClientFactory, with the
         // saved token if there is a usable one.
+        $this->app->bind(GithubClientFactory::class, function () {
+            return new GithubClientFactory(function (?callable $handler) {
+                return HandlerStack::create($handler);
+            });
+        });
+
         $this->app->bind(GithubRepoFetcher::class, function ($app) {
             [$client, $authenticated] = $this->githubClient($app);
 

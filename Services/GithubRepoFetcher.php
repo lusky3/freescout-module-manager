@@ -191,7 +191,7 @@ class GithubRepoFetcher
             }
 
             throw new GithubDownloadException(
-                "Could not download {$owner}/{$repo}@{$ref}: {$e->getMessage()}"
+                "Could not download {$owner}/{$repo}@{$ref}: {$this->errors->scrubUrls($e->getMessage())}"
             );
         }
 

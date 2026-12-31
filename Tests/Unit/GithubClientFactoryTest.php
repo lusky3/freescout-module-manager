@@ -5,9 +5,9 @@ namespace Tests\Unit;
 use GuzzleHttp\Promise\FulfilledPromise;
 use GuzzleHttp\Psr7\Response;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
-use Modules\ModuleManager\Services\GithubClientFactory;
 use Modules\ModuleManager\Services\GithubRepoFetcher;
 use PHPUnit\Framework\TestCase;
+use Tests\Fixtures\GithubClientFactoryBuilder;
 use Psr\Http\Message\RequestInterface;
 
 class GithubClientFactoryTest extends TestCase
@@ -34,7 +34,7 @@ class GithubClientFactoryTest extends TestCase
 
     private function download(?string $token, array $script): void
     {
-        $client = (new GithubClientFactory())->make($token, $this->transport($script));
+        $client = (new GithubClientFactoryBuilder())->build()->make($token, $this->transport($script));
         (new GithubRepoFetcher($client, $token !== null))->download('acme', 'private-mod', 'main', 'php://memory');
     }
 
@@ -134,7 +134,7 @@ class GithubClientFactoryTest extends TestCase
 
     public function test_a_stray_authorization_header_is_dropped_for_non_api_hosts(): void
     {
-        $client = (new GithubClientFactory())->make(self::TOKEN, $this->transport([
+        $client = (new GithubClientFactoryBuilder())->build()->make(self::TOKEN, $this->transport([
             'https://example.com/x' => new Response(200),
         ]));
 
@@ -145,7 +145,7 @@ class GithubClientFactoryTest extends TestCase
 
     public function test_a_look_alike_host_does_not_get_the_token(): void
     {
-        $client = (new GithubClientFactory())->make(self::TOKEN, $this->transport([
+        $client = (new GithubClientFactoryBuilder())->build()->make(self::TOKEN, $this->transport([
             'https://api.github.com.evil.example/x' => new Response(200),
             'http://api.github.com/x' => new Response(200),
         ]));

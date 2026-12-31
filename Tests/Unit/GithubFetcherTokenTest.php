@@ -2,11 +2,13 @@
 
 namespace Tests\Unit;
 
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
-use Modules\ModuleManager\Services\GithubClientFactory;
 use Modules\ModuleManager\Services\GithubRepoFetcher;
 use PHPUnit\Framework\TestCase;
+use Tests\Fixtures\GithubClientFactoryBuilder;
 use Tests\Fixtures\GithubTokenTestSupport;
 
 class GithubFetcherTokenTest extends TestCase
@@ -111,7 +113,7 @@ class GithubFetcherTokenTest extends TestCase
 
             return new Response(200);
         };
-        $client = (new GithubClientFactory())->make($this->token, $handler);
+        $client = (new GithubClientFactoryBuilder())->build()->make($this->token, $handler);
         $destination = 'php://memory';
 
         try {
@@ -136,5 +138,23 @@ class GithubFetcherTokenTest extends TestCase
         }
 
         $this->assertLessThanOrEqual(6, count($this->sent));
+    }
+
+    public function test_a_temporary_download_key_in_a_connection_error_is_not_shown(): void
+    {
+        $url = 'https://codeload.github.com/acme/private-mod/legacy.zip/main?token=SECRETKEY123';
+        $client = $this->client([new ConnectException(
+            "cURL error 28: Operation timed out (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for {$url}",
+            new Request('GET', $url)
+        )]);
+        $fetcher = new GithubRepoFetcher($client, true);
+
+        try {
+            $fetcher->download('acme', 'private-mod', 'main', 'php://memory');
+            $this->fail('Expected a failure.');
+        } catch (GithubDownloadException $e) {
+            $this->assertStringNotContainsString('SECRETKEY123', $e->getMessage());
+            $this->assertStringContainsString('codeload.github.com/acme/private-mod/legacy.zip/main', $e->getMessage());
+        }
     }
 }

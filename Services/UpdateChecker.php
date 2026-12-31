@@ -170,7 +170,7 @@ class UpdateChecker
             ]);
         } catch (GuzzleException $e) {
             throw new GithubDownloadException(
-                "Could not reach GitHub to check for updates to {$owner}/{$repo}: {$e->getMessage()}"
+                "Could not reach GitHub to check for updates to {$owner}/{$repo}: {$this->errors->scrubUrls($e->getMessage())}"
             );
         }
     }

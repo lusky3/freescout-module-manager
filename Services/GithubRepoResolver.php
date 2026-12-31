@@ -124,7 +124,7 @@ class GithubRepoResolver
             ]);
         } catch (GuzzleException $e) {
             throw new GithubDownloadException(
-                "Could not reach GitHub to look up {$owner}/{$repo}: {$e->getMessage()}"
+                "Could not reach GitHub to look up {$owner}/{$repo}: {$this->errors->scrubUrls($e->getMessage())}"
             );
         }
 

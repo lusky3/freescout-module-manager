@@ -47,6 +47,22 @@ class GithubErrors
             return true;
         }
 
-        return $status === 403 && $response->getHeaderLine('X-RateLimit-Remaining') === '0';
+        if ($status !== 403) {
+            return false;
+        }
+
+        // Secondary rate limits answer 403 with Retry-After while the
+        // primary quota is not used up.
+        return $response->getHeaderLine('X-RateLimit-Remaining') === '0' || $response->hasHeader('Retry-After');
+    }
+
+    /**
+     * Removes query strings from URLs in a transport error message. GitHub
+     * redirects private downloads to a codeload URL carrying a short-lived
+     * "?token=..." key, and some Guzzle versions put the URL in the message.
+     */
+    public function scrubUrls(string $message): string
+    {
+        return preg_replace('~(https?://[^\s?#"\'<>]*)\?[^\s"\'<>]*~i', '$1?[removed]', $message) ?? '';
     }
 }
