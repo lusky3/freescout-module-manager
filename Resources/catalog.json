@@ -23,11 +23,11 @@
         "author_name": null,
         "stars": 10,
         "last_pushed_at": "2025-02-11T21:10:07Z",
-        "license": null,
+        "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-23",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "47995eba625e1f7f083bcb76ce670bbba151ad1d",
-        "review_notes": "A curl POST to the admin-configured Discord webhook_url is the only outbound call, matching the module's stated purpose rather than hiding anything. No obfuscation, and no license file was in the repo at review time."
+        "review_notes": "Settings routes require auth and admin role middleware, and the only outbound call is a cURL POST to the admin-configured Discord webhook URL on new customer tickets and replies. No obfuscation or undisclosed network access; the committed Composer autoloader enforces PHP 8.2+ and event hooks call findOrFail() on mailbox settings, so configure each active mailbox after enabling."
     },
     {
         "owner": "avenjamin",
@@ -40,54 +40,9 @@
         "last_pushed_at": "2023-04-24T12:00:50Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-23",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "283d05dbfd2cdd85c6d6a5c7115d5b983ac8f8fa",
-        "review_notes": "Pure database/folder-filtering logic, no network calls at all, no obfuscation."
-    },
-    {
-        "owner": "dmemsm",
-        "repo": "HostetskiGPT",
-        "ref": "main",
-        "name": "HostetskiGPT",
-        "description": "Drafts a GPT reply to a conversation from a thread menu button, using a per-mailbox OpenAI API key.",
-        "author_name": "Hostetski (dmemsm)",
-        "stars": 30,
-        "last_pushed_at": "2023-12-06T15:29:41Z",
-        "license": "MIT",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "reviewed_commit": "1c659d18eecddfc8c42bc5dd6e8db78e44740bf7",
-        "review_notes": "The one outbound call goes to OpenAI's chat completions endpoint, using an admin-entered per-mailbox API key. Nothing else reaches the network, no obfuscation, no other credential access."
-    },
-    {
-        "owner": "aarhus",
-        "repo": "UnSub",
-        "ref": "main",
-        "name": "Aarhus Unsub",
-        "description": "Looks for unsubscribe headers on incoming messages and adds a one-click unsubscribe link to the conversation.",
-        "author_name": "aarhus",
-        "stars": 9,
-        "last_pushed_at": "2026-08-08T06:58:24Z",
-        "license": "AGPL-3.0",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "reviewed_commit": "8f3b40256576466746905afba25565405e41dad3",
-        "review_notes": "Its one outbound call parses the URL from the email's own List-Unsubscribe header and sends a click-gated request to it, which is inherent to one-click unsubscribe rather than a hidden call. There's some leftover debug logging, but nothing that exfiltrates data."
-    },
-    {
-        "owner": "weDevsOfficial",
-        "repo": "Laravel-FreeScout-Stripe-Module",
-        "ref": "master",
-        "name": "Stripe",
-        "description": "Shows a customer's Stripe subscriptions and invoices on their conversation profile.",
-        "author_name": "Tareq Hasan / weDevsOfficial",
-        "stars": 9,
-        "last_pushed_at": "2023-10-04T10:35:44Z",
-        "license": "MIT (module.json declares AGPL-3.0, a metadata mismatch, not a security issue)",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "reviewed_commit": "fc4bbc03397e88bb9897d664af0bf936a11c7187",
-        "review_notes": "All outbound calls go to Stripe's own API, authenticated with an admin-entered secret key that's encrypted at rest. No obfuscation turned up, and nothing calls out anywhere undisclosed."
+        "review_notes": "Pure Eloquent and Eventy folder-filtering logic backed by FreeScout's Follower model for the signed-in user, with no outbound network calls, shell execution, or obfuscation. Its boilerplate root route in Http/routes.php only renders a static stub and is overridden by FreeScout's own dashboard route; the Following query does not filter followed conversations by mailbox_id."
     },
     {
         "owner": "avenjamin",
@@ -100,39 +55,9 @@
         "last_pushed_at": "2023-04-24T12:00:12Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "be157ebe90d3614216b9cffa81619ec86795c128",
-        "review_notes": "Purely reads a folder count and echoes it into the mailbox menu. No network calls, no obfuscation."
-    },
-    {
-        "owner": "vladaman",
-        "repo": "freescout-saml2",
-        "ref": "main",
-        "name": "SAML 2.0 SSO",
-        "description": "Provides SAML 2.0 single sign-on for FreeScout.",
-        "author_name": "Vladimir Vlach",
-        "stars": 6,
-        "last_pushed_at": "2024-09-10T17:21:24Z",
-        "license": "GPL-3.0",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "reviewed_commit": "6e939db7d6c828d1510003715d3f970284d0fc13",
-        "review_notes": "Every outbound call targets the SSO/SLO endpoints and certificate an admin configures in the module's own settings section. No obfuscation, no undisclosed calls, no credential exfiltration."
-    },
-    {
-        "owner": "seven-io",
-        "repo": "FreeScout",
-        "ref": "master",
-        "name": "seven",
-        "description": "Sends SMS replies through the seven.io SMS gateway, published by seven.io itself.",
-        "author_name": "seven communications GmbH & Co. KG",
-        "stars": 2,
-        "last_pushed_at": "2026-05-26T13:10:43Z",
-        "license": "MIT",
-        "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
-        "reviewed_commit": "ed3e33bba1fc0efd71dfec53ad1d711198446d80",
-        "review_notes": "The one outbound call reaches seven.io's own SMS API, using an admin-entered, encrypted API key, which is the module's disclosed purpose. No obfuscation, no other network access."
+        "review_notes": "Hooks FreeScout's mailbox menu actions to read and display each visible mailbox's integer unassigned folder count, with no database writes, outbound network calls, shell execution, or obfuscation. Its boilerplate root route in Http/routes.php only renders a static stub and is overridden by FreeScout's own dashboard route."
     },
     {
         "owner": "FreeScout-shop",
@@ -145,9 +70,9 @@
         "last_pushed_at": "2022-07-08T06:05:06Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "17f7d3d950037cba03ff6fd8bf79636696c1428e",
-        "review_notes": "Just an admin-gated toggle flag consumed elsewhere in FreeScout's own mail fetching. No network calls, no obfuscation."
+        "review_notes": "Registers no routes and only adds an admin-gated per-mailbox fetch_seen toggle consumed by FreeScout's fetch_emails.unseen filter, with no server-side outbound calls or obfuscation. Note that module.json references an external icon URL for the Modules page and the filter writes a debug Log::error line on each fetch."
     },
     {
         "owner": "fulldecent",
@@ -175,9 +100,9 @@
         "last_pushed_at": "2022-12-02T15:21:34Z",
         "license": "MIT",
         "screenshot_url": null,
-        "reviewed_at": "2026-07-28",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "8fa7f230afdab941377c95ecf60d20ab51089a1e",
-        "review_notes": "Outbound calls are to Twilio's own API using an admin-entered account SID/token, plus following redirects on MMS media links Twilio itself supplies in its webhook payload. No obfuscation, no other network access."
+        "review_notes": "Admin settings routes require auth and admin role middleware, vendor/ dependencies are bundled in the repo, and outbound calls target Twilio's API plus MMS media URLs from inbound webhooks. Note that credentials are stored in mailbox metadata, module.json references an external icon URL, and the outbound reply hook references an undefined $mailbox variable."
     },
     {
         "owner": "tombruton87",
@@ -190,9 +115,9 @@
         "last_pushed_at": "2026-07-26T22:39:23Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "949fa522c2c46c7d1209a9ea994d1b5b8db602bc",
-        "review_notes": "All outbound calls go to Microsoft Graph API endpoints, using OAuth credentials an admin configures per mailbox. No obfuscation: what looked odd at first was just a client-side JWT payload decode of its own access token, not a signature bypass."
+        "review_notes": "All 14 routes require authentication and admin authorization, credentials and queued MIME payloads are encrypted with Helper::encrypt(), and all outbound calls target Microsoft's OAuth token and Graph API endpoints (with TLS verification and nextLink host pinning) using zero Composer dependencies. No obfuscation or shell execution: getTokenRoles() only decodes the payload of its own Azure access token for permission checks."
     },
     {
         "owner": "AdamCoffeeOverflow",
@@ -280,9 +205,9 @@
         "last_pushed_at": "2026-03-25T16:10:27Z",
         "license": "AGPL-3.0",
         "screenshot_url": null,
-        "reviewed_at": "2026-08-14",
+        "reviewed_at": "2026-12-31",
         "reviewed_commit": "58f9fe2c7bb1fb43989344b40dc729bbb0d977ee",
-        "review_notes": "Launches FreeScout's own artisan fetch-emails command in the background for one mailbox, admin-gated and built with escapeshellarg()/escapeshellcmd() throughout. No obfuscation, no outbound network calls."
+        "review_notes": "All routes verify authentication and either admin role or per-mailbox access plus the syncnow.force_sync permission, launching FreeScout's artisan freescout:fetch-emails command via exec() with integer casting and escapeshellcmd()/escapeshellarg() throughout. No outbound network calls, no obfuscation, no Composer dependencies, and module.json self-update URLs point to this repository on GitHub."
     },
     {
         "owner": "hayBIT",

@@ -8,7 +8,7 @@ All notable changes to this project are documented here. Format follows
 
 ### Changed
 
-- Re-reviewed the module catalog, added commit SHAs, and removed four entries.
+- Re-reviewed all 27 module catalog entries, added commit SHAs, and removed nine entries.
 
 ## [1.3.3] - 2026-09-05
 
