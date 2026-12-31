@@ -10,7 +10,7 @@ All notable changes to this project are documented here. Format follows
 
 - Real-FreeScout integration CI workflow and local test scripts covering
   install, activation, update check, and in-place update on the newest
-  FreeScout release and 1.8.239.
+  FreeScout release, 1.8.239 and 1.8.231.
 
 ### Fixed
 

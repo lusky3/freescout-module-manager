@@ -73,6 +73,7 @@ no Docker or root required):
 ```bash
 ./scripts/integration/run-local.sh           # newest FreeScout release
 ./scripts/integration/run-local.sh 1.8.239   # last release before folder rename
+./scripts/integration/run-local.sh 1.8.231   # last release with Guzzle 6
 ```
 
 The script downloads a throwaway static PHP 8.2 binary and embedded

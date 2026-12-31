@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       freescout_tag:
-        description: 'Optional FreeScout release tag (e.g. 1.8.257). Leave empty to test latest and 1.8.239.'
+        description: 'Optional FreeScout release tag (e.g. 1.8.257). Leave empty to test latest, 1.8.239 and 1.8.231.'
         required: false
         type: string
         default: ''
@@ -47,14 +47,13 @@ jobs:
           else
             latest_tag="$(bash scripts/integration/resolve-freescout-tag.sh freescout-help-desk/freescout)"
             echo "Resolved newest FreeScout release tag: $latest_tag"
-            if [ "$latest_tag" = "1.8.239" ]; then
-              matrix="$(jq -cn --arg tag "$latest_tag" '[{label: "latest", tag: $tag, check_self: "1"}]')"
-            else
-              matrix="$(jq -cn --arg latest "$latest_tag" '[
-                {label: "latest", tag: $latest, check_self: "1"},
-                {label: "pre-rename", tag: "1.8.239", check_self: "1"}
-              ]')"
-            fi
+            # 1.8.239: last release before activation renames module folders.
+            # 1.8.231: last release that ships Guzzle 6.
+            matrix="$(jq -cn --arg latest "$latest_tag" '[
+              {label: "latest", tag: $latest, check_self: "1"},
+              {label: "pre-rename", tag: "1.8.239", check_self: "1"},
+              {label: "guzzle-6", tag: "1.8.231", check_self: "1"}
+            ]')"
           fi
           echo "Target matrix: $matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
