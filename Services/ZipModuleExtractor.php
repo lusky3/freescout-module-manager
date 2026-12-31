@@ -3,6 +3,7 @@
 namespace Modules\ModuleManager\Services;
 
 use Modules\ModuleManager\Services\Support\InstallResult;
+use Modules\ModuleManager\Services\Support\InstallContext;
 
 class ZipModuleExtractor
 {
@@ -51,12 +52,27 @@ class ZipModuleExtractor
 
     private string $modulesDir;
 
+    private ModuleLocator $locator;
+
+    private InstallPlanner $planner;
+
     public function __construct(string $modulesDir)
     {
         $this->modulesDir = $modulesDir;
+        $this->locator = new ModuleLocator($modulesDir);
+        $this->planner = new InstallPlanner($modulesDir, $this->locator);
     }
 
-    public function extract(string $zipPath): InstallResult
+    /**
+     * Extracts a module ZIP into Modules/<folder core expects>.
+     *
+     * Without $context (a plain upload) nothing may be replaced: if the
+     * module or its folder is already present the install fails. With
+     * $context (an Install or Update of a saved repository) an existing copy
+     * is replaced in place, but only when that saved repo installed it; see
+     * InstallPlanner.
+     */
+    public function extract(string $zipPath, ?InstallContext $context = null): InstallResult
     {
         $zip = new \ZipArchive();
 
@@ -64,124 +80,233 @@ class ZipModuleExtractor
             return InstallResult::fail('Could not open ZIP archive.');
         }
 
-        // These are populated during validation below and consumed after
-        // the try/finally block (for the atomic rename), once the ZipArchive
-        // handle has been closed. PHP keeps variables assigned inside a
-        // try block alive in the enclosing function scope after the block
-        // exits, so this is safe as long as every early return happens
-        // before a variable is relied upon.
-        $topFolder = null;
-        $moduleInfo = null;
-        $stagingDir = null;
-        $destination = null;
-
         try {
-            if ($zip->numFiles > self::MAX_ENTRY_COUNT) {
-                return InstallResult::fail(
-                    'ZIP archive has too many entries (over ' . self::MAX_ENTRY_COUNT . '); refusing to extract.'
-                );
-            }
-
-            $topFolder = $this->findSingleTopLevelFolder($zip);
-            if ($topFolder === null) {
-                return InstallResult::fail('ZIP must contain exactly one top-level folder.');
-            }
-
-            $traversalEntry = $this->findPathTraversalEntry($zip);
-            if ($traversalEntry !== null) {
-                return InstallResult::fail("Unsafe path in ZIP entry: {$traversalEntry}");
-            }
-
-            $symlinkEntry = $this->findSymlinkEntry($zip);
-            if ($symlinkEntry !== null) {
-                return InstallResult::fail("Unsafe ZIP entry: '{$symlinkEntry}' is a symlink, which is not allowed.");
-            }
-
-            $totalUncompressedSize = $this->sumUncompressedSize($zip);
-            if ($totalUncompressedSize > self::MAX_UNCOMPRESSED_BYTES) {
-                return InstallResult::fail(
-                    'ZIP archive is too large when uncompressed (over ' . self::MAX_UNCOMPRESSED_BYTES . ' bytes); refusing to extract.'
-                );
-            }
-
-            $moduleInfo = $this->readModuleJson($zip, $topFolder);
-            if ($moduleInfo === null) {
-                return InstallResult::fail("ZIP is missing a valid {$topFolder}/module.json with 'name' and 'alias'.");
-            }
-
-            $destination = $this->modulesDir . '/' . $topFolder;
-            if (is_dir($destination)) {
-                return InstallResult::fail("A module folder named '{$topFolder}' already exists.");
-            }
-
-            $stagingDir = $this->modulesDir . '/.staging-' . bin2hex(random_bytes(8));
-            if (!mkdir($stagingDir, 0777, true)) {
-                return InstallResult::fail('Could not create a staging directory for extraction.');
-            }
-
-            $extracted = $zip->extractTo($stagingDir);
-
-            if (!$extracted) {
-                $this->removeDirectory($stagingDir);
-
-                return InstallResult::fail('Could not extract ZIP archive.');
-            }
+            $staged = $this->validateAndStage($zip, $context);
         } finally {
-            // Runs on every path out of the try block above — normal
-            // fallthrough, an early return, or an uncaught exception — so
-            // the ZipArchive handle is closed exactly once no matter which
-            // validation step failed, without repeating close() calls at
-            // each return site.
+            // Runs on every path out of validateAndStage(), including an
+            // uncaught exception, so the handle is closed exactly once.
             $zip->close();
         }
 
-        // The ZIP handle is closed from here on; everything below is pure
-        // filesystem work using the values captured above.
-        $stagedModuleDir = $stagingDir . '/' . $topFolder;
-        if (!is_dir($stagedModuleDir)) {
-            $this->removeDirectory($stagingDir);
-
-            return InstallResult::fail('Could not extract ZIP archive.');
+        $backup = null;
+        $error = is_string($staged) ? $staged : $this->install($staged, $backup);
+        if ($error !== null) {
+            return new InstallResult(false, null, null, null, $error);
         }
 
-        // Authoritative post-extraction size check. sumUncompressedSize()
-        // above only rejects the common, non-adversarial case: it trusts
-        // the "uncompressed size" field the ZIP itself declares in its
-        // central directory, which is attacker-controlled metadata, not a
-        // verified fact. A hand-crafted archive can declare a tiny size
-        // there while its DEFLATE stream actually decompresses to
-        // something enormous; extractTo() above writes that real, larger
-        // size to disk regardless of what the header claimed. PHP's
-        // ZipArchive exposes no byte-limited/streaming extraction API that
-        // would let us bound this proactively mid-extraction, so the only
-        // way to catch a forged-header bomb is to measure what actually
-        // landed on disk afterward and delete it if it's too big. This
-        // means a real bomb causes a brief disk-usage spike before cleanup
-        // rather than being stopped before a single byte is written — an
-        // acceptable tradeoff given there's no proactive alternative.
-        $actualExtractedSize = $this->sumExtractedSize($stagingDir);
-        if ($actualExtractedSize > self::MAX_UNCOMPRESSED_BYTES) {
-            $this->removeDirectory($stagingDir);
+        $result = InstallResult::ok($staged['info']['alias'], $staged['info']['name'], $staged['folder']);
+        $result->warnings = $this->cleanUp($staged, $backup);
 
-            return InstallResult::fail(
-                'Extracted ZIP contents are too large (over ' . self::MAX_UNCOMPRESSED_BYTES . ' bytes); refusing to install.'
-            );
+        return $result;
+    }
+
+    /**
+     * Runs every pre-extraction safety check, plans the destination and
+     * extracts into a staging directory. Returns an error message, or the
+     * data install() needs.
+     *
+     * @return string|array
+     */
+    private function validateAndStage(\ZipArchive $zip, ?InstallContext $context)
+    {
+        $error = $this->checkArchive($zip);
+        if ($error !== null) {
+            return $error;
         }
 
-        // Atomically move the extracted module folder into place. rename() on
-        // the same filesystem is atomic and fails if a same-named directory
-        // is concurrently created at the destination first, turning a race
-        // between two simultaneous installs into a clean failure instead of
-        // silently corrupting either module folder.
-        if (!@rename($stagedModuleDir, $destination)) {
+        $topFolder = $this->findSingleTopLevelFolder($zip);
+
+        $info = $this->readModuleJson($zip, $topFolder);
+        if ($info === null) {
+            return "ZIP is missing a valid {$topFolder}/module.json with 'name' and 'alias'.";
+        }
+
+        $folder = $this->locator->expectedFolder($info['manifest']) ?? $topFolder;
+        $plan = $this->planner->plan($folder, $info['alias'], $context);
+        if ($plan['error'] !== null) {
+            return $plan['error'];
+        }
+
+        $stagingDir = $this->modulesDir . '/.staging-' . bin2hex(random_bytes(8));
+        if (!mkdir($stagingDir, 0777, true)) {
+            return 'Could not create a staging directory for extraction.';
+        }
+
+        if (!$zip->extractTo($stagingDir)) {
             $this->removeDirectory($stagingDir);
 
-            return InstallResult::fail("A module folder named '{$topFolder}' already exists.");
+            return 'Could not extract ZIP archive.';
+        }
+
+        return [
+            'info' => $info,
+            'folder' => $folder,
+            'plan' => $plan,
+            'stagingDir' => $stagingDir,
+            'stagedModuleDir' => $stagingDir . '/' . $topFolder,
+        ];
+    }
+
+    /**
+     * The ZIP-level safety checks, in the order they have always run.
+     */
+    private function checkArchive(\ZipArchive $zip): ?string
+    {
+        if ($zip->numFiles > self::MAX_ENTRY_COUNT) {
+            return 'ZIP archive has too many entries (over ' . self::MAX_ENTRY_COUNT . '); refusing to extract.';
+        }
+
+        if ($this->findSingleTopLevelFolder($zip) === null) {
+            return 'ZIP must contain exactly one top-level folder.';
+        }
+
+        $traversalEntry = $this->findPathTraversalEntry($zip);
+        if ($traversalEntry !== null) {
+            return "Unsafe path in ZIP entry: {$traversalEntry}";
+        }
+
+        $symlinkEntry = $this->findSymlinkEntry($zip);
+        if ($symlinkEntry !== null) {
+            return "Unsafe ZIP entry: '{$symlinkEntry}' is a symlink, which is not allowed.";
+        }
+
+        if ($this->sumUncompressedSize($zip) > self::MAX_UNCOMPRESSED_BYTES) {
+            return 'ZIP archive is too large when uncompressed (over ' . self::MAX_UNCOMPRESSED_BYTES
+                . ' bytes); refusing to extract.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Post-extraction checks, then moves the staged module into place.
+     * Returns an error message or null on success. Whatever happens, the
+     * staging directory is gone afterwards.
+     */
+    private function install(array $staged, ?string &$backup): ?string
+    {
+        $stagingDir = $staged['stagingDir'];
+        $error = $this->checkStaged($staged);
+
+        if ($error === null) {
+            $destination = $this->modulesDir . '/' . $staged['folder'];
+            $error = $staged['plan']['replace']
+                ? $this->replaceInPlace($staged['stagedModuleDir'], $destination, $staged['folder'], $backup)
+                : $this->moveIn($staged['stagedModuleDir'], $destination, $staged['folder']);
         }
 
         $this->removeDirectory($stagingDir);
 
-        return InstallResult::ok($moduleInfo['alias'], $moduleInfo['name'], $topFolder);
+        return $error;
+    }
+
+    private function checkStaged(array $staged): ?string
+    {
+        if (!is_dir($staged['stagedModuleDir'])) {
+            return 'Could not extract ZIP archive.';
+        }
+
+        // Authoritative post-extraction size check. sumUncompressedSize()
+        // only rejects the common, non-adversarial case: it trusts the
+        // "uncompressed size" the ZIP itself declares, which is
+        // attacker-controlled. A forged header can claim a tiny size while
+        // the DEFLATE stream decompresses to something enormous. ZipArchive
+        // has no byte-limited extraction, so the only way to catch that is
+        // to measure what actually landed on disk and delete it if too big.
+        if ($this->sumExtractedSize($staged['stagingDir']) > self::MAX_UNCOMPRESSED_BYTES) {
+            return 'Extracted ZIP contents are too large (over ' . self::MAX_UNCOMPRESSED_BYTES
+                . ' bytes); refusing to install.';
+        }
+
+        return null;
+    }
+
+    private function moveIn(string $from, string $destination, string $folder): ?string
+    {
+        // rename() fails if a same-named directory was concurrently created
+        // at the destination, turning a race between two simultaneous
+        // installs into a clean failure.
+        return $this->move($from, $destination) ? null : "A module folder named '{$folder}' already exists.";
+    }
+
+    /**
+     * Moves the old copy aside to a dot-prefixed folder (core's
+     * Modules/<star>/module.json glob skips those), moves the new one in and
+     * puts the old one back if that fails. On every failure path the module
+     * is still there. The backup is removed later by cleanUp().
+     */
+    private function replaceInPlace(string $from, string $destination, string $folder, ?string &$backup): ?string
+    {
+        $backup = $this->modulesDir . '/.backup-' . bin2hex(random_bytes(8));
+        if (!$this->move($destination, $backup)) {
+            $backup = null;
+
+            return "Could not move the installed '{$folder}' module aside; nothing was changed.";
+        }
+
+        if ($this->move($from, $destination)) {
+            return null;
+        }
+
+        if ($this->move($backup, $destination)) {
+            $backup = null;
+
+            return "Could not put the new '{$folder}' module in place; the installed version was kept.";
+        }
+
+        // Leave the backup alone: it is now the only copy of the old module.
+        $kept = basename($backup);
+        $backup = null;
+
+        return "Could not put the new '{$folder}' module in place and could not restore the old one; "
+            . "it is in '{$kept}'.";
+    }
+
+    /**
+     * Best-effort removal of the old copy's backup and of vetted duplicates
+     * once the new module is in place. A failure here must never fail the
+     * install, so each folder that could not be removed is reported back as
+     * a warning instead.
+     *
+     * @return string[]
+     */
+    private function cleanUp(array $staged, ?string $backup): array
+    {
+        $targets = [];
+        if ($backup !== null) {
+            $targets[] = $backup;
+        }
+        foreach ($staged['plan']['duplicates'] as $duplicate) {
+            $targets[] = $this->modulesDir . '/' . $duplicate;
+        }
+
+        $warnings = [];
+        foreach ($targets as $target) {
+            if (!$this->tryRemove($target)) {
+                $warnings[] = "Could not remove leftover folder '" . basename($target) . "'.";
+            }
+        }
+
+        return $warnings;
+    }
+
+    private function tryRemove(string $dir): bool
+    {
+        try {
+            $this->removeDirectory($dir);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return !file_exists($dir);
+    }
+
+    /**
+     * Single seam for moving a directory so tests can inject a failure.
+     */
+    protected function move(string $from, string $to): bool
+    {
+        return @rename($from, $to);
     }
 
     private function findSingleTopLevelFolder(\ZipArchive $zip): ?string
@@ -350,10 +475,11 @@ class ZipModuleExtractor
         return [
             'name' => (string) $data['name'],
             'alias' => (string) $data['alias'],
+            'manifest' => $data,
         ];
     }
 
-    private function removeDirectory(string $dir): void
+    protected function removeDirectory(string $dir): void
     {
         if (!is_dir($dir) || is_link($dir)) {
             return;
