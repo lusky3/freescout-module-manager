@@ -38,10 +38,13 @@ class GithubRepoResolver
 
     private bool $authenticated;
 
+    private GithubErrors $errors;
+
     public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
         $this->authenticated = $authenticated;
+        $this->errors = new GithubErrors();
     }
 
     /**
@@ -127,7 +130,9 @@ class GithubRepoResolver
 
         $status = $response->getStatusCode();
 
-        $tokenMessage = $this->authenticated ? GithubErrors::forToken($status, $response, "{$owner}/{$repo}") : null;
+        $tokenMessage = $this->authenticated
+            ? $this->errors->forToken($status, $response, "{$owner}/{$repo}")
+            : null;
         if ($tokenMessage !== null) {
             throw new GithubDownloadException($tokenMessage);
         }

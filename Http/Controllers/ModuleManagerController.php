@@ -145,10 +145,13 @@ class ModuleManagerController extends Controller
             return redirect()->back()->with('success', __('No new token entered; the current setting was kept.'));
         }
 
-        $token = GithubTokenStore::clean($input);
+        $token = $this->tokenStore->clean($input);
         if ($token === null) {
             return redirect()->back()->withErrors([
-                'github_token' => __('That does not look like a GitHub token. Paste it exactly as GitHub shows it: 8 to 255 characters, no spaces.'),
+                'github_token' => __(
+                    'That does not look like a GitHub token. '
+                    . 'Paste it exactly as GitHub shows it: 8 to 255 characters, no spaces.'
+                ),
             ]);
         }
 

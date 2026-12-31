@@ -9,27 +9,28 @@ use Psr\Http\Message\ResponseInterface;
  * the status code and rate-limit headers only, never from the request, so a
  * token cannot leak into them.
  */
-final class GithubErrors
+class GithubErrors
 {
     /**
      * Null when $status is not one of the token-specific failures, so the
      * caller falls back to its own generic message.
      */
-    public static function forToken(int $status, ResponseInterface $response, string $subject): ?string
+    public function forToken(int $status, ResponseInterface $response, string $subject): ?string
     {
         if ($status === 401) {
             return "GitHub rejected the saved token while handling {$subject} (HTTP 401). "
                 . 'It may be wrong, revoked or expired. Save a new token or remove it under "GitHub access".';
         }
 
-        if (self::isRateLimited($status, $response)) {
+        if ($this->isRateLimited($status, $response)) {
             return "GitHub's API rate limit was hit while handling {$subject}, even with the saved token. "
                 . 'Wait a bit and try again.';
         }
 
         if ($status === 403) {
             return "GitHub refused the saved token for {$subject} (HTTP 403). The organisation may block "
-                . 'this token (fine-grained token policy or SSO authorisation), or the token lacks read access to Contents.';
+                . 'this token (fine-grained token policy or SSO authorisation), '
+                . 'or the token lacks read access to Contents.';
         }
 
         if ($status === 404) {
@@ -40,7 +41,7 @@ final class GithubErrors
         return null;
     }
 
-    public static function isRateLimited(int $status, ResponseInterface $response): bool
+    public function isRateLimited(int $status, ResponseInterface $response): bool
     {
         if ($status === 429) {
             return true;

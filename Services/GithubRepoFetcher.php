@@ -24,10 +24,13 @@ class GithubRepoFetcher
     /** Whether $client sends a GitHub token; selects the API zipball endpoint. */
     private bool $authenticated;
 
+    private GithubErrors $errors;
+
     public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
         $this->authenticated = $authenticated;
+        $this->errors = new GithubErrors();
     }
 
     public function buildZipUrl(string $owner, string $repo, string $ref): string
@@ -194,7 +197,9 @@ class GithubRepoFetcher
 
         $status = $response->getStatusCode();
         if ($status < 200 || $status >= 300) {
-            $tokenMessage = $this->authenticated ? GithubErrors::forToken($status, $response, "{$owner}/{$repo}@{$ref}") : null;
+            $tokenMessage = $this->authenticated
+                ? $this->errors->forToken($status, $response, "{$owner}/{$repo}@{$ref}")
+                : null;
             if ($tokenMessage !== null) {
                 throw new GithubDownloadException($tokenMessage);
             }

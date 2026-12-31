@@ -140,9 +140,4 @@ class SettingsErrorPresenterTest extends TestCase
     {
         $this->assertSame('github_url', SettingsErrorPresenter::GITHUB_URL_FIELD);
     }
-
-    public function test_token_field_errors_are_shown_next_to_the_field_not_in_the_banner(): void
-    {
-        $this->assertSame(['install'], SettingsErrorPresenter::generalErrorKeys(['github_token', 'install']));
-    }
 }

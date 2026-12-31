@@ -41,7 +41,7 @@ class GithubTokenStore
      * token, or null when it is invalid. The reason is deliberately generic
      * so nothing from the input is echoed back.
      */
-    public static function clean(string $input): ?string
+    public function clean(string $input): ?string
     {
         // Explicit list: trim()'s default also strips NUL bytes, which must
         // be rejected rather than silently dropped.

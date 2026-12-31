@@ -23,6 +23,10 @@ class GithubClientFactory
     public const API_HOST = 'api.github.com';
 
     /**
+     * Guzzle only offers static constructors for its default handler stack
+     * (redirects, error handling), so the static calls here are intended.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess)
      * @param callable|null $baseHandler transport handler; tests inject a fake
      */
     public function make(?string $token, ?callable $baseHandler = null): ClientInterface

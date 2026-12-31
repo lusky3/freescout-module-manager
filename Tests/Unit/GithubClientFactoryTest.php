@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use GuzzleHttp\Promise\FulfilledPromise;
 use GuzzleHttp\Psr7\Response;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
 use Modules\ModuleManager\Services\GithubClientFactory;
@@ -26,23 +27,15 @@ class GithubClientFactoryTest extends TestCase
             $this->wire[] = $request;
             $url = (string) $request->getUri();
             $response = $script[$url] ?? new Response(404);
-            if (isset($options['sink']) && $response->getStatusCode() === 200) {
-                file_put_contents($options['sink'], (string) $response->getBody());
-            }
 
-            return \GuzzleHttp\Promise\Create::promiseFor($response);
+            return new FulfilledPromise($response);
         };
     }
 
     private function download(?string $token, array $script): void
     {
         $client = (new GithubClientFactory())->make($token, $this->transport($script));
-        $destination = tempnam(sys_get_temp_dir(), 'gcf_');
-        try {
-            (new GithubRepoFetcher($client, $token !== null))->download('acme', 'private-mod', 'main', $destination);
-        } finally {
-            @unlink($destination);
-        }
+        (new GithubRepoFetcher($client, $token !== null))->download('acme', 'private-mod', 'main', 'php://memory');
     }
 
     public function test_the_token_goes_to_the_api_but_not_to_the_codeload_redirect(): void

@@ -60,7 +60,9 @@ class ModuleManagerServiceProvider extends ServiceProvider
             return new CatalogLoader(__DIR__ . '/../Resources/catalog.json');
         });
 
-        $this->app->bind(TokenCipherInterface::class, LaravelTokenCipher::class);
+        $this->app->bind(TokenCipherInterface::class, function ($app) {
+            return new LaravelTokenCipher($app->make('encrypter'));
+        });
 
         $this->app->bind(GithubTokenStore::class, function ($app) {
             return new GithubTokenStore(

@@ -36,10 +36,13 @@ class UpdateChecker
 
     private bool $authenticated;
 
+    private GithubErrors $errors;
+
     public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
         $this->authenticated = $authenticated;
+        $this->errors = new GithubErrors();
     }
 
     /**
@@ -177,7 +180,7 @@ class UpdateChecker
         $status = $response->getStatusCode();
 
         $tokenMessage = $this->authenticated && ($status < 200 || $status >= 300)
-            ? GithubErrors::forToken($status, $response, "{$owner}/{$repo}")
+            ? $this->errors->forToken($status, $response, "{$owner}/{$repo}")
             : null;
         if ($tokenMessage !== null) {
             throw new GithubDownloadException($tokenMessage);

@@ -11,6 +11,11 @@ class GithubTokenStoreTest extends TestCase
 {
     private const TOKEN = 'github_pat_DUMMYTOKEN1234567890';
 
+    private function store(): GithubTokenStore
+    {
+        return new GithubTokenStore(new FakeOptionStore(), new FakeTokenCipher());
+    }
+
     public function test_a_fresh_store_has_no_token(): void
     {
         $store = new GithubTokenStore(new FakeOptionStore(), new FakeTokenCipher());
@@ -70,7 +75,7 @@ class GithubTokenStoreTest extends TestCase
 
     public function test_clean_trims_surrounding_whitespace(): void
     {
-        $this->assertSame(self::TOKEN, GithubTokenStore::clean("  " . self::TOKEN . "\n"));
+        $this->assertSame(self::TOKEN, $this->store()->clean("  " . self::TOKEN . "\n"));
     }
 
     /**
@@ -78,7 +83,7 @@ class GithubTokenStoreTest extends TestCase
      */
     public function test_clean_rejects_unusable_input(string $input): void
     {
-        $this->assertNull(GithubTokenStore::clean($input));
+        $this->assertNull($this->store()->clean($input));
     }
 
     public function badTokens(): array
@@ -101,6 +106,6 @@ class GithubTokenStoreTest extends TestCase
 
     public function test_clean_accepts_the_longest_allowed_token(): void
     {
-        $this->assertNotNull(GithubTokenStore::clean(str_repeat('a', 255)));
+        $this->assertNotNull($this->store()->clean(str_repeat('a', 255)));
     }
 }
