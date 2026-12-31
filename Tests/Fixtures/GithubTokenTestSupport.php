@@ -38,7 +38,10 @@ trait GithubTokenTestSupport
             '401' => [new Response(401), 'rejected the saved token'],
             '403 org block' => [new Response(403), 'organisation may block'],
             '403 rate limit' => [new Response(403, ['X-RateLimit-Remaining' => '0']), 'rate limit'],
-            '403 secondary limit' => [new Response(403, ['Retry-After' => '60', 'X-RateLimit-Remaining' => '4000']), 'rate limit'],
+            '403 secondary limit' => [
+                new Response(403, ['Retry-After' => '60', 'X-RateLimit-Remaining' => '4000']),
+                'rate limit',
+            ],
             '429' => [new Response(429), 'rate limit'],
             '404' => [new Response(404), 'cannot see it'],
         ];
