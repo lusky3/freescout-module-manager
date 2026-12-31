@@ -88,12 +88,8 @@ class ZipModuleExtractor
             $zip->close();
         }
 
-        if (is_string($staged)) {
-            return InstallResult::fail($staged);
-        }
-
         $backup = null;
-        $error = $this->install($staged, $backup);
+        $error = is_string($staged) ? $staged : $this->install($staged, $backup);
         if ($error !== null) {
             return InstallResult::fail($error);
         }
