@@ -204,11 +204,14 @@ PID_FILE="$WORK_DIR/server.pid"
 rm -f "$SERVER_LOG" "$PID_FILE"
 
 printf 'Starting PHP built-in server on http://%s:%s...\n' "$APP_HOST" "$APP_PORT"
-FREESCOUT_DIR="$FREESCOUT_DIR" INTEGRATION_GH_TOKEN="$TOKEN" \
-    nohup "$PHP_BIN" -S "${APP_HOST}:${APP_PORT}" -t "$FREESCOUT_DIR/public" "$SCRIPT_DIR/router.php" \
-    >"$SERVER_LOG" 2>&1 < /dev/null &
-SERVER_PID=$!
-printf '%s\n' "$SERVER_PID" > "$PID_FILE"
+(
+    cd "$FREESCOUT_DIR/public"
+    INTEGRATION_GH_TOKEN="$TOKEN" \
+        nohup "$PHP_BIN" -S "${APP_HOST}:${APP_PORT}" "$FREESCOUT_DIR/server.php" \
+        >"$SERVER_LOG" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "$PID_FILE"
+)
+SERVER_PID="$(cat "$PID_FILE")"
 
 READY=0
 for ((i = 0; i < 40; i++)); do
