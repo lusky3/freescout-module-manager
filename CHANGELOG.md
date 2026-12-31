@@ -25,6 +25,10 @@ All notable changes to this project are documented here. Format follows
   install, replace `Modules/ModuleManager`, or update a module under a
   different alias.
 
+### Changed
+
+- Re-reviewed all 27 catalog entries, added commit SHAs, and removed ten.
+
 ## [1.3.3] - 2026-09-05
 
 ### Added
