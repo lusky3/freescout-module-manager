@@ -58,4 +58,26 @@ class PostInstallRunnerTest extends TestCase
         $this->assertSame('boom', $byThrow['error']);
         $this->assertTrue($byThrow['ran']);
     }
+
+    public function test_bracketed_paths_are_not_mistaken_for_failures(): void
+    {
+        $runner = new PostInstallRunner(function () {
+            return true;
+        }, function () {
+            return [0, 'The [/var/www/public/modules/error] symlink has been created'];
+        });
+
+        $this->assertSame(['ran' => true, 'error' => null], $runner->run('error'));
+    }
+
+    public function test_failure_detail_keeps_the_full_output_including_brackets(): void
+    {
+        $runner = new PostInstallRunner(function () {
+            return true;
+        }, function () {
+            return [0, 'Error occurred creating [/a/b] symlink'];
+        });
+
+        $this->assertSame('Error occurred creating [/a/b] symlink', $runner->run('q')['error']);
+    }
 }

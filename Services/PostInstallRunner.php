@@ -42,7 +42,10 @@ class PostInstallRunner
         }
 
         // The command reports most failures as text with a zero exit code.
-        if ($exitCode !== 0 || preg_match('/\b(error|exception|not found)\b/i', (string) $output) === 1) {
+        // Bracketed text is a path (e.g. the public symlink), not a message.
+        $message = preg_replace('/\[[^\]]*\]/', '', (string) $output);
+
+        if ($exitCode !== 0 || preg_match('/\b(error|exception|not found)\b/i', (string) $message) === 1) {
             $detail = trim((string) $output);
 
             return ['ran' => true, 'error' => $detail !== '' ? $detail : "exit code {$exitCode}"];

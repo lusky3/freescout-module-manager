@@ -13,11 +13,13 @@ use Modules\ModuleManager\Services\GithubRepoFetcher;
 use Modules\ModuleManager\Services\GithubRepoResolver;
 use Modules\ModuleManager\Services\PostInstallRunner;
 use Modules\ModuleManager\Services\SavedRepoStore;
+use Modules\ModuleManager\Services\Support\InstallContext;
 use Modules\ModuleManager\Services\Support\InstallResult;
 use Modules\ModuleManager\Services\Support\SavedRepo;
 use Modules\ModuleManager\Services\Support\UpdateTarget;
 use Modules\ModuleManager\Services\UpdateChecker;
 use Modules\ModuleManager\Services\ZipModuleExtractor;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 class ModuleManagerController extends Controller
@@ -35,18 +37,26 @@ class ModuleManagerController extends Controller
 
     private UpdateChecker $updateChecker;
 
+    private PostInstallRunner $postInstallRunner;
+
+    private LoggerInterface $logger;
+
     public function __construct(
         SavedRepoStore $repoStore,
         GithubRepoFetcher $githubFetcher,
         GithubRepoResolver $githubResolver,
         ZipModuleExtractor $extractor,
-        UpdateChecker $updateChecker
+        UpdateChecker $updateChecker,
+        PostInstallRunner $postInstallRunner,
+        LoggerInterface $logger
     ) {
         $this->repoStore = $repoStore;
         $this->githubFetcher = $githubFetcher;
         $this->githubResolver = $githubResolver;
         $this->extractor = $extractor;
         $this->updateChecker = $updateChecker;
+        $this->postInstallRunner = $postInstallRunner;
+        $this->logger = $logger;
 
         // Structural admin gate: every action on this controller requires
         // it, so there is no method (present or future) that can forget to
@@ -204,6 +214,7 @@ class ModuleManagerController extends Controller
         }
 
         return $this->installFromZip($storageDir . '/' . $zipName, null, function (InstallResult $result) {
+            $this->repoStore->clearInstalledByAlias($result->alias);
             $this->afterSuccessfulInstall($result, null);
 
             return $this->installedResponse($result, ['ran' => false, 'error' => null]);
@@ -274,14 +285,17 @@ class ModuleManagerController extends Controller
         return $this->installFromZip($zipPath, $entry, function (InstallResult $result) use ($entry, $target) {
             $postInstall = $this->afterSuccessfulUpdate($result, $entry, $target);
 
+            $replace = ['name' => $entry->label, 'label' => $target->label];
+
             if ($postInstall['error'] !== null) {
-                return redirect()->back()->withErrors(['update' => __(
-                    'Updated :name to :label, but FreeScout\'s module install step failed: :error. Run "php artisan freescout:module-install :alias" and check the logs.',
-                    ['name' => $entry->label, 'label' => $target->label, 'error' => $postInstall['error'], 'alias' => $result->alias]
+                return redirect()->back()->withErrors(['update' => $this->installStepFailed(
+                    __('Updated :name to :label, but', $replace),
+                    $postInstall['error'],
+                    $result->alias
                 )]);
             }
 
-            return redirect()->back()->with('success', __('Updated :name to :label.', ['name' => $entry->label, 'label' => $target->label]));
+            return redirect()->back()->with('success', __('Updated :name to :label.', $replace));
         });
     }
 
@@ -351,9 +365,14 @@ class ModuleManagerController extends Controller
      */
     private function installFromZip(string $zipPath, ?SavedRepo $entry, callable $onSuccess)
     {
-        $result = $this->extractor->extract($zipPath, $entry);
+        $context = $entry !== null ? new InstallContext($entry, $this->repoStore->all()) : null;
+        $result = $this->extractor->extract($zipPath, $context);
 
         @unlink($zipPath);
+
+        foreach ($result->warnings as $warning) {
+            $this->logger->warning('ModuleManager: ' . $warning);
+        }
 
         if (!$result->success) {
             return redirect()->back()->withErrors(['module' => $result->error]);
@@ -372,11 +391,23 @@ class ModuleManagerController extends Controller
         }
 
         $this->clearCaches();
-        $postInstall = $savedRepoId !== null ? $this->runPostInstall($result->alias) : ['ran' => false, 'error' => null];
+        $postInstall = ['ran' => false, 'error' => null];
+        if ($savedRepoId !== null) {
+            $postInstall = $this->runPostInstall($result->alias);
+        }
 
         Log::info('ModuleManager installed module: ' . $result->alias);
 
         return $postInstall;
+    }
+
+    private function installStepFailed(string $prefix, string $error, string $alias): string
+    {
+        return $prefix . ' ' . __(
+            "FreeScout's module install step failed: :error. "
+            . 'Run "php artisan freescout:module-install :alias" and check the logs.',
+            ['error' => $error, 'alias' => $alias]
+        );
     }
 
     private function installedResponse(InstallResult $result, array $postInstall)
@@ -384,9 +415,10 @@ class ModuleManagerController extends Controller
         $response = redirect()->back()->with('success', __('Installed module: :name', ['name' => $result->name]));
 
         if ($postInstall['error'] !== null) {
-            return $response->withErrors(['module' => __(
-                'FreeScout\'s module install step failed: :error. Run "php artisan freescout:module-install :alias" and check the logs.',
-                ['error' => $postInstall['error'], 'alias' => $result->alias]
+            return $response->withErrors(['module' => $this->installStepFailed(
+                __('The module was installed, but'),
+                $postInstall['error'],
+                $result->alias
             )]);
         }
 
@@ -405,21 +437,10 @@ class ModuleManagerController extends Controller
      */
     private function runPostInstall(string $alias): array
     {
-        $runner = new PostInstallRunner(
-            function (string $alias): bool {
-                return (bool) \App\Module::isActive($alias);
-            },
-            function (string $alias): array {
-                $output = new \Symfony\Component\Console\Output\BufferedOutput();
-                $code = Artisan::call('freescout:module-install', ['module_alias' => $alias], $output);
+        $outcome = $this->postInstallRunner->run($alias);
 
-                return [(int) $code, $output->fetch()];
-            }
-        );
-
-        $outcome = $runner->run($alias);
         if ($outcome['error'] !== null) {
-            Log::warning('ModuleManager post-install failed for ' . $alias . ': ' . $outcome['error']);
+            $this->logger->warning('ModuleManager post-install failed for ' . $alias . ': ' . $outcome['error']);
         }
 
         return $outcome;

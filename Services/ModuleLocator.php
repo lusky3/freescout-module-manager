@@ -30,28 +30,30 @@ class ModuleLocator
      * missing, not a string, or does not yield a plain PHP identifier, since
      * the value comes from an untrusted ZIP and becomes a filesystem path.
      */
-    public static function expectedFolder($manifest): ?string
+    public function expectedFolder($manifest): ?string
+    {
+        $provider = $this->firstProvider($manifest);
+        if ($provider === null || strpos($provider, 'Modules\\') !== 0) {
+            return null;
+        }
+
+        $segments = explode('\\', $provider);
+        if (count($segments) < 3 || preg_match(self::IDENTIFIER_PATTERN, $segments[1]) !== 1) {
+            return null;
+        }
+
+        return $segments[1];
+    }
+
+    private function firstProvider($manifest): ?string
     {
         if (!is_array($manifest) || !isset($manifest['providers']) || !is_array($manifest['providers'])) {
             return null;
         }
 
         $provider = reset($manifest['providers']);
-        if (!is_string($provider) || strpos($provider, 'Modules\\') !== 0) {
-            return null;
-        }
 
-        $segments = explode('\\', $provider);
-        if (count($segments) < 3) {
-            return null;
-        }
-
-        $folder = $segments[1];
-        if (preg_match(self::IDENTIFIER_PATTERN, $folder) !== 1) {
-            return null;
-        }
-
-        return $folder;
+        return is_string($provider) ? $provider : null;
     }
 
     /**
@@ -88,7 +90,7 @@ class ModuleLocator
         }
 
         foreach ($folders as $folder) {
-            if (self::expectedFolder($this->readManifest($folder)) === $folder) {
+            if ($this->expectedFolder($this->readManifest($folder)) === $folder) {
                 return $folder;
             }
         }

@@ -121,6 +121,29 @@ class SavedRepoStore
     }
 
     /**
+     * Forgets that any saved repo installed $alias. Used after a ZIP upload
+     * installs that alias, so a later Install from a saved repo is refused
+     * instead of replacing a copy that repo no longer owns.
+     */
+    public function clearInstalledByAlias(string $alias): void
+    {
+        $this->withLock($this->lockFilePath, function () use ($alias) {
+            $entries = $this->allRaw();
+
+            foreach ($entries as &$entry) {
+                if (is_array($entry) && ($entry['installed_alias'] ?? null) === $alias) {
+                    $entry['installed_alias'] = null;
+                    $entry['installed_folder'] = null;
+                    $entry['installed_commit_sha'] = null;
+                }
+            }
+            unset($entry);
+
+            $this->options->set(self::OPTION_KEY, $entries);
+        });
+    }
+
+    /**
      * Caches the result of an UpdateChecker::findLatest() call against $id,
      * without touching what's actually installed -- used by the "Check for
      * Updates" button, which only refreshes the badge shown in the UI.

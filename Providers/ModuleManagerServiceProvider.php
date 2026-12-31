@@ -12,6 +12,8 @@ use Modules\ModuleManager\Services\GithubRepoFetcher;
 use Modules\ModuleManager\Services\GithubRepoResolver;
 use Modules\ModuleManager\Services\SavedRepoStore;
 use Modules\ModuleManager\Services\Support\LaravelOptionStore;
+use Modules\ModuleManager\Services\PostInstallRunner;
+use Modules\ModuleManager\Services\Support\LaravelPostInstall;
 use Modules\ModuleManager\Services\Support\OptionStoreInterface;
 use Modules\ModuleManager\Services\Support\SettingsErrorPresenter;
 use Modules\ModuleManager\Services\UpdateChecker;
@@ -65,6 +67,12 @@ class ModuleManagerServiceProvider extends ServiceProvider
 
         $this->app->bind(UpdateChecker::class, function () {
             return new UpdateChecker(new Client());
+        });
+
+        $this->app->bind(PostInstallRunner::class, function ($app) {
+            $postInstall = $app->make(LaravelPostInstall::class);
+
+            return new PostInstallRunner([$postInstall, 'isActive'], [$postInstall, 'install']);
         });
 
         $this->app->bind(ZipModuleExtractor::class, function () {

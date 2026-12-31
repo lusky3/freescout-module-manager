@@ -73,7 +73,7 @@ class ModuleLocatorTest extends TestCase
      */
     public function test_expected_folder(?string $expected, $manifest): void
     {
-        $this->assertSame($expected, ModuleLocator::expectedFolder($manifest));
+        $this->assertSame($expected, (new ModuleLocator($this->dir))->expectedFolder($manifest));
     }
 
     public function providers(): array
