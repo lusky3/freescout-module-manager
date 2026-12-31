@@ -188,6 +188,61 @@
 </div>
 
 <div class="panel panel-default">
+    <div class="panel-heading">{{ __('GitHub access (optional)') }}</div>
+    <div class="panel-body">
+        <p class="text-muted">{{ __('Without a token, only public repositories work and GitHub allows 60 requests an hour. A token lets you install private repositories and raises that limit. Use a fine-grained token with read-only Contents access to just the repositories you need.') }}</p>
+
+        @if ($githubTokenStatus === 'set')
+            <p><span class="label label-success"><span class="glyphicon glyphicon-ok" aria-hidden="true"></span> {{ __('A token is set') }}</span> <small class="text-muted">{{ __('It is stored encrypted and is never shown again.') }}</small></p>
+        @elseif ($githubTokenStatus === 'unreadable')
+            <div class="alert alert-warning" role="alert">{{ __('A token was saved but cannot be decrypted, probably because the application key changed. It is being ignored, so GitHub requests are anonymous. Save a new token or remove this one.') }}</div>
+        @else
+            <p><span class="label label-default">{{ __('No token set') }}</span></p>
+        @endif
+
+        <form method="post" action="{{ route('modulemanager_save_github_token') }}" autocomplete="off">
+            {{ csrf_field() }}
+            <div class="row">
+                <div class="col-xs-12 col-sm-8 col-md-9">
+                    <div class="form-group {{ $errors->has('github_token') ? 'has-error' : '' }}">
+                        <label for="github_token">{{ $githubTokenStatus === 'none' ? __('GitHub token') : __('Replace token') }}</label>
+                        <input
+                            type="password"
+                            id="github_token"
+                            name="github_token"
+                            class="form-control"
+                            autocomplete="new-password"
+                            spellcheck="false"
+                            maxlength="300"
+                            @if ($errors->has('github_token')) autofocus aria-invalid="true" aria-describedby="github_token-error" @endif
+                        >
+                        @if ($errors->has('github_token'))
+                            <span class="help-block" id="github_token-error">{{ $errors->first('github_token') }}</span>
+                        @elseif ($githubTokenStatus !== 'none')
+                            <span class="help-block">{{ __('Leave empty to keep the current token.') }}</span>
+                        @endif
+                    </div>
+                </div>
+                <div class="col-xs-12 col-sm-4 col-md-3">
+                    <div class="form-group">
+                        <label class="hidden-xs">&nbsp;</label>
+                        <button type="submit" class="btn btn-primary btn-block">{{ __('Save token') }}</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        @if ($githubTokenStatus !== 'none')
+            <form method="post" action="{{ route('modulemanager_remove_github_token') }}">
+                {{ csrf_field() }}
+                {{ method_field('DELETE') }}
+                <button type="submit" class="btn btn-sm btn-default" data-confirm-inline="{{ __('Click again to confirm') }}">{{ __('Remove token') }}</button>
+            </form>
+        @endif
+    </div>
+</div>
+
+<div class="panel panel-default">
     <div class="panel-heading">{{ __('Install a Module') }}</div>
     <div class="panel-body">
         <ul class="nav nav-tabs" role="tablist">
@@ -235,7 +290,7 @@
                 </form>
 
                 <div style="margin: 20px 0; border-top: 1px solid #e5e5e5; padding-top: 15px;">
-                    <p class="text-muted">{{ __('Or add manually') }} <small>({{ __('for private repos, unusual setups, or to override what auto-detection would pick') }})</small></p>
+                    <p class="text-muted">{{ __('Or add manually') }} <small>({{ __('for unusual setups, or to override what auto-detection would pick') }})</small></p>
                 </div>
 
                 <form method="post" action="{{ route('modulemanager_add_repo') }}">

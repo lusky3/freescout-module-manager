@@ -4,7 +4,7 @@ Installs FreeScout modules from a GitHub repo or an uploaded ZIP. No telemetry, 
 
 ## How it stays safe
 
-This module makes network calls to GitHub, and only to GitHub, for a repo you added yourself: a GET to `api.github.com/repos/{owner}/{repo}` when you add a repo by pasting its URL, a GET to `github.com/{owner}/{repo}/archive/{ref}.zip` when you install or update it, and, only when you click "Check for Updates" or "Update" for a saved repo, up to three more GETs to `api.github.com` to find its latest release, look for a `stable` branch, and read a commit's SHA. None of that runs automatically; it's a network call exactly when you ask for one, for the specific repo you're asking about. One more, different in kind from the rest: FreeScout's own core checks every installed module's `module.json` for update info on every visit to its Modules page, and this module declares that info (pointing at this repo's GitHub Releases) so it shows up there too. That check runs automatically, not on a click, because FreeScout core controls it, not this module's code. Nothing routes through a server this project doesn't control. Every ZIP, whether it came from GitHub or a direct upload, gets checked for path traversal and a valid `module.json` before a single file is written to disk. MIT licensed.
+This module makes network calls to GitHub, and only to GitHub, for a repo you added yourself: a GET to `api.github.com/repos/{owner}/{repo}` when you add a repo by pasting its URL, a GET to `github.com/{owner}/{repo}/archive/{ref}.zip` when you install or update it, (or `api.github.com/repos/{owner}/{repo}/zipball/{ref}` if you saved a GitHub token), and, only when you click "Check for Updates" or "Update" for a saved repo, up to three more GETs to `api.github.com` to find its latest release, look for a `stable` branch, and read a commit's SHA. None of that runs automatically; it's a network call exactly when you ask for one, for the specific repo you're asking about. One more, different in kind from the rest: FreeScout's own core checks every installed module's `module.json` for update info on every visit to its Modules page, and this module declares that info (pointing at this repo's GitHub Releases) so it shows up there too. That check runs automatically, not on a click, because FreeScout core controls it, not this module's code. Nothing routes through a server this project doesn't control. Every ZIP, whether it came from GitHub or a direct upload, gets checked for path traversal and a valid `module.json` before a single file is written to disk. MIT licensed.
 
 ## Requirements
 
@@ -24,11 +24,30 @@ Enable by name, not folder; that's how nwidart-modules resolves it here. Then go
 
 ## Using it
 
-Paste a GitHub URL under "Add a Repository" and the owner, repo, branch, and name get filled in automatically from GitHub's API. That's the fast path for a public repo. Prefer typing the four fields by hand instead? Use the "Or add manually" form below it; that's also where you go for a private repo or anything the URL parser doesn't recognize. Either way, hit Install on the saved row once it's added. Or skip GitHub entirely and upload a ZIP directly. Whichever path you take, the module lands in the folder FreeScout expects, `Modules/<Name>`, where `<Name>` is the segment after `Modules\` in the first provider of its `module.json` (for example `Modules\QuietAutoClosed\...` goes to `Modules/QuietAutoClosed`; if that is missing or not a plain PHP identifier, the ZIP's own folder name is used). You still need to enable it from FreeScout's own Modules page afterward. Install and Update of a saved repository replace an installed copy in place, but only one this saved repository installed, and an Update of an active module also runs FreeScout's module install step (migrations and the public symlink). An uploaded ZIP never replaces an installed module.
+Paste a GitHub URL under "Add a Repository" and the owner, repo, branch, and name get filled in automatically from GitHub's API. That's the fast path for a public repo. Prefer typing the four fields by hand instead? Use the "Or add manually" form below it, which is also the way in for anything the URL parser doesn't recognize. Private repos need a GitHub token (see below). Either way, hit Install on the saved row once it's added. Or skip GitHub entirely and upload a ZIP directly. Whichever path you take, the module lands in the folder FreeScout expects, `Modules/<Name>`, where `<Name>` is the segment after `Modules\` in the first provider of its `module.json` (for example `Modules\QuietAutoClosed\...` goes to `Modules/QuietAutoClosed`; if that is missing or not a plain PHP identifier, the ZIP's own folder name is used). You still need to enable it from FreeScout's own Modules page afterward. Install and Update of a saved repository replace an installed copy in place, but only one this saved repository installed, and an Update of an active module also runs FreeScout's module install step (migrations and the public symlink). An uploaded ZIP never replaces an installed module.
 
 `Resources/default-repos.json` ships with one entry, `nielspeen/AiAssistant`, as an example. Look at it before installing, and look at anything else you add too. This tool checks that a ZIP is safe to extract. It doesn't check whether the code inside it is safe to run.
 
 Every saved row also gets a Check for Updates button. It looks for a tagged release first; if the repo doesn't publish one, it falls back to a branch instead: `stable` if the repo has one, otherwise whatever branch or tag you already saved it with. Checking and updating are both a single click, both manual, and both scoped to the one row you clicked; nothing checks in the background, and updating one saved repo never touches another.
+
+## Private repos and higher rate limits (optional GitHub token)
+
+Without a token, only public repositories work, and GitHub allows 60 anonymous API requests an hour, shared by everything on your server's IP address. Under "GitHub access" on the settings page, admins can save a token to install private repos and raise that limit. With no token, everything behaves as before.
+
+To create a token:
+
+1. On GitHub, go to Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.
+2. Set the resource owner to the account or organization that owns the module repos. An organization may need to allow fine-grained tokens first.
+3. Under "Repository access", choose "Only select repositories" and pick just the repos you want to install.
+4. Under "Repository permissions", set **Contents** to **Read-only**. Metadata (read-only) is added automatically. Grant nothing else.
+5. Set an expiry, generate the token, and paste it into the settings page.
+
+How the token is handled:
+
+- It is stored encrypted with FreeScout's application key and is never sent back to the browser. The page only shows that one is set. Leave the field empty to keep the current token, or paste a new one to replace it. "Remove token" deletes it.
+- If the application key changes, the saved token can no longer be decrypted. It is then ignored (requests go out anonymously) and the page says so. Save a new token or remove the old one.
+- It is sent only to `https://api.github.com`. The download redirects to `codeload.github.com`, and the token is not sent there.
+- With a token, archives come from GitHub's API zipball endpoint. A rejected or expired token, a repo the token cannot see, an organization that blocks the token, and rate limiting each get their own message. A rejected token is never retried without it.
 
 ## Module catalog
 

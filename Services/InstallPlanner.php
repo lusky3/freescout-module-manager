@@ -71,7 +71,12 @@ class InstallPlanner
             return $taken ? $this->refuse($this->notThisModule($folder, $alias)) : $this->proceed(false);
         }
 
-        $duplicates = $this->duplicatesOf($existing, $folder, $context->repo->repo . '-');
+        $duplicates = $this->duplicatesOf($existing, $folder, [
+            $context->repo->repo . '-',
+            // Zips from the API zipball endpoint (used with a token) are
+            // named "{owner}-{repo}-{sha}".
+            $context->repo->owner . '-' . $context->repo->repo . '-',
+        ]);
         if ($duplicates === null) {
             return $this->refuse(
                 "Module '{$alias}' is also installed in a folder this repository did not create; "
@@ -117,12 +122,13 @@ class InstallPlanner
 
     /**
      * The other folders holding this alias that may be deleted after a
-     * successful install: only those named "<repo>-...". Returns null if any
+     * successful install: only those named "<repo>-..." or
+     * "<owner>-<repo>-...". Returns null if any
      * is not named that way, since it was not created by this repository.
      *
      * @return string[]|null
      */
-    private function duplicatesOf(array $existing, string $folder, string $ownPrefix): ?array
+    private function duplicatesOf(array $existing, string $folder, array $ownPrefixes): ?array
     {
         $duplicates = [];
 
@@ -130,13 +136,27 @@ class InstallPlanner
             if ($name === $folder) {
                 continue;
             }
-            if (strncasecmp($name, $ownPrefix, strlen($ownPrefix)) !== 0) {
+            if (!$this->hasAnyPrefix($name, $ownPrefixes)) {
                 return null;
             }
             $duplicates[] = $name;
         }
 
         return $duplicates;
+    }
+
+    /**
+     * @param string[] $prefixes
+     */
+    private function hasAnyPrefix(string $name, array $prefixes): bool
+    {
+        foreach ($prefixes as $prefix) {
+            if (strncasecmp($name, $prefix, strlen($prefix)) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isTaken(string $folder): bool

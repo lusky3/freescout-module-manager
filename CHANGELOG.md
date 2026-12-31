@@ -6,6 +6,16 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- Optional GitHub token on the settings page (admins only) for private
+  repos and a higher API rate limit. It is stored encrypted, never sent back
+  to the browser, and sent only to `api.github.com`, not to the
+  `codeload.github.com` download redirect. With a token, archives are
+  fetched from the API zipball endpoint, and leftover `{owner}-{repo}-...`
+  folders are cleaned up on update. Clear messages cover a rejected token,
+  a repo the token cannot see, a blocking organization and the rate limit.
+
 ### Fixed
 
 - Updating an activated module now works. Modules are installed into the

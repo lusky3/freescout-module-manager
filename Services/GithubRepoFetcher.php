@@ -5,6 +5,7 @@ namespace Modules\ModuleManager\Services;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
+use Modules\ModuleManager\Services\Support\GithubErrors;
 use Psr\Http\Message\ResponseInterface;
 
 class GithubRepoFetcher
@@ -20,9 +21,13 @@ class GithubRepoFetcher
 
     private ClientInterface $client;
 
-    public function __construct(ClientInterface $client)
+    /** Whether $client sends a GitHub token; selects the API zipball endpoint. */
+    private bool $authenticated;
+
+    public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
+        $this->authenticated = $authenticated;
     }
 
     public function buildZipUrl(string $owner, string $repo, string $ref): string
@@ -32,6 +37,29 @@ class GithubRepoFetcher
         $ref = $this->sanitizeSegment($ref);
 
         return "https://github.com/{$owner}/{$repo}/archive/{$ref}.zip";
+    }
+
+    /**
+     * The documented API endpoint, used when a token is set so private
+     * repositories can be downloaded. It redirects to codeload.github.com,
+     * and the zip's top-level folder is "{owner}-{repo}-{sha}".
+     *
+     * @throws GithubDownloadException when a segment could change the path
+     */
+    public function buildApiZipballUrl(string $owner, string $repo, string $ref): string
+    {
+        $segments = array_map(function (string $part) {
+            return rawurlencode($part);
+        }, explode('/', trim($ref, '/')));
+
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                throw new GithubDownloadException("The ref \"{$ref}\" is not a valid branch, tag or commit name.");
+            }
+        }
+
+        return 'https://api.github.com/repos/' . $this->sanitizeSegment($owner) . '/' . $this->sanitizeSegment($repo)
+            . '/zipball/' . implode('/', $segments);
     }
 
     /**
@@ -46,13 +74,23 @@ class GithubRepoFetcher
 
     public function download(string $owner, string $repo, string $ref, string $destinationPath): void
     {
-        $url = $this->buildZipUrl($owner, $repo, $ref);
+        $url = $this->authenticated
+            ? $this->buildApiZipballUrl($owner, $repo, $ref)
+            : $this->buildZipUrl($owner, $repo, $ref);
 
         try {
             $response = $this->client->request('GET', $url, [
                 'sink' => $destinationPath,
                 'timeout' => 30,
                 'http_errors' => false,
+                // At most 5 hops, https only. Credentials are stripped per
+                // hop by GithubClientFactory.
+                'allow_redirects' => ['max' => 5, 'protocols' => ['https']],
+                // api.github.com rejects requests with no User-Agent.
+                'headers' => [
+                    'User-Agent' => 'freescout-module-manager',
+                    'Accept' => $this->authenticated ? 'application/vnd.github+json' : '*/*',
+                ],
                 // Fires once headers are received, before the body streams to
                 // 'sink'. Throwing here aborts the transfer early instead of
                 // letting an oversized archive fill the disk. Guzzle catches
@@ -156,6 +194,11 @@ class GithubRepoFetcher
 
         $status = $response->getStatusCode();
         if ($status < 200 || $status >= 300) {
+            $tokenMessage = $this->authenticated ? GithubErrors::forToken($status, $response, "{$owner}/{$repo}@{$ref}") : null;
+            if ($tokenMessage !== null) {
+                throw new GithubDownloadException($tokenMessage);
+            }
+
             throw new GithubDownloadException(
                 "GitHub returned HTTP {$status} for {$owner}/{$repo}@{$ref}. Check the owner, repo, and branch/tag name."
             );

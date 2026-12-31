@@ -5,6 +5,7 @@ namespace Modules\ModuleManager\Services;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
+use Modules\ModuleManager\Services\Support\GithubErrors;
 
 /**
  * Resolves a pasted GitHub URL into the same {owner, repo, ref, label}
@@ -35,9 +36,12 @@ class GithubRepoResolver
 
     private ClientInterface $client;
 
-    public function __construct(ClientInterface $client)
+    private bool $authenticated;
+
+    public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
+        $this->authenticated = $authenticated;
     }
 
     /**
@@ -122,6 +126,11 @@ class GithubRepoResolver
         }
 
         $status = $response->getStatusCode();
+
+        $tokenMessage = $this->authenticated ? GithubErrors::forToken($status, $response, "{$owner}/{$repo}") : null;
+        if ($tokenMessage !== null) {
+            throw new GithubDownloadException($tokenMessage);
+        }
 
         if ($status === 404) {
             throw new GithubDownloadException(

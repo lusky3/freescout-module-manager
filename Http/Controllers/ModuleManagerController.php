@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
 use Modules\ModuleManager\Services\GithubRepoFetcher;
 use Modules\ModuleManager\Services\GithubRepoResolver;
+use Modules\ModuleManager\Services\GithubTokenStore;
 use Modules\ModuleManager\Services\PostInstallRunner;
 use Modules\ModuleManager\Services\SavedRepoStore;
 use Modules\ModuleManager\Services\Support\InstallContext;
@@ -41,6 +42,8 @@ class ModuleManagerController extends Controller
 
     private LoggerInterface $logger;
 
+    private GithubTokenStore $tokenStore;
+
     public function __construct(
         SavedRepoStore $repoStore,
         GithubRepoFetcher $githubFetcher,
@@ -48,8 +51,10 @@ class ModuleManagerController extends Controller
         ZipModuleExtractor $extractor,
         UpdateChecker $updateChecker,
         PostInstallRunner $postInstallRunner,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        GithubTokenStore $tokenStore
     ) {
+        $this->tokenStore = $tokenStore;
         $this->repoStore = $repoStore;
         $this->githubFetcher = $githubFetcher;
         $this->githubResolver = $githubResolver;
@@ -123,6 +128,40 @@ class ModuleManagerController extends Controller
         );
 
         return redirect()->back()->with('success', __('Repository added.'));
+    }
+
+    /**
+     * Saves the optional GitHub token. An empty field keeps the current one.
+     * Validated by hand rather than with $request->validate(), and never
+     * redirected back with input, so the submitted value is not flashed into
+     * the session or rendered again.
+     */
+    public function saveGithubToken(Request $request)
+    {
+        $input = $request->input('github_token');
+        $input = is_string($input) ? $input : '';
+
+        if (trim($input, " \t\r\n") === '') {
+            return redirect()->back()->with('success', __('No new token entered; the current setting was kept.'));
+        }
+
+        $token = GithubTokenStore::clean($input);
+        if ($token === null) {
+            return redirect()->back()->withErrors([
+                'github_token' => __('That does not look like a GitHub token. Paste it exactly as GitHub shows it: 8 to 255 characters, no spaces.'),
+            ]);
+        }
+
+        $this->tokenStore->set($token);
+
+        return redirect()->back()->with('success', __('GitHub token saved.'));
+    }
+
+    public function removeGithubToken()
+    {
+        $this->tokenStore->clear();
+
+        return redirect()->back()->with('success', __('GitHub token removed.'));
     }
 
     public function removeRepo(string $id)

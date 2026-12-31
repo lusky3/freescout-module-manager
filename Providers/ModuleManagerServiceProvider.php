@@ -2,16 +2,19 @@
 
 namespace Modules\ModuleManager\Providers;
 
-use GuzzleHttp\Client;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\ViewErrorBag;
 use Modules\ModuleManager\Services\CatalogLoader;
 use Modules\ModuleManager\Services\DefaultRepoSeeder;
+use Modules\ModuleManager\Services\GithubClientFactory;
 use Modules\ModuleManager\Services\GithubRepoFetcher;
 use Modules\ModuleManager\Services\GithubRepoResolver;
+use Modules\ModuleManager\Services\GithubTokenStore;
 use Modules\ModuleManager\Services\SavedRepoStore;
 use Modules\ModuleManager\Services\Support\LaravelOptionStore;
+use Modules\ModuleManager\Services\Support\LaravelTokenCipher;
+use Modules\ModuleManager\Services\Support\TokenCipherInterface;
 use Modules\ModuleManager\Services\PostInstallRunner;
 use Modules\ModuleManager\Services\Support\LaravelPostInstall;
 use Modules\ModuleManager\Services\Support\OptionStoreInterface;
@@ -57,16 +60,33 @@ class ModuleManagerServiceProvider extends ServiceProvider
             return new CatalogLoader(__DIR__ . '/../Resources/catalog.json');
         });
 
-        $this->app->bind(GithubRepoFetcher::class, function () {
-            return new GithubRepoFetcher(new Client());
+        $this->app->bind(TokenCipherInterface::class, LaravelTokenCipher::class);
+
+        $this->app->bind(GithubTokenStore::class, function ($app) {
+            return new GithubTokenStore(
+                $app->make(OptionStoreInterface::class),
+                $app->make(TokenCipherInterface::class)
+            );
         });
 
-        $this->app->bind(GithubRepoResolver::class, function () {
-            return new GithubRepoResolver(new Client());
+        // Every GitHub client comes from GithubClientFactory, with the
+        // saved token if there is a usable one.
+        $this->app->bind(GithubRepoFetcher::class, function ($app) {
+            [$client, $authenticated] = $this->githubClient($app);
+
+            return new GithubRepoFetcher($client, $authenticated);
         });
 
-        $this->app->bind(UpdateChecker::class, function () {
-            return new UpdateChecker(new Client());
+        $this->app->bind(GithubRepoResolver::class, function ($app) {
+            [$client, $authenticated] = $this->githubClient($app);
+
+            return new GithubRepoResolver($client, $authenticated);
+        });
+
+        $this->app->bind(UpdateChecker::class, function ($app) {
+            [$client, $authenticated] = $this->githubClient($app);
+
+            return new UpdateChecker($client, $authenticated);
         });
 
         $this->app->bind(PostInstallRunner::class, function ($app) {
@@ -78,6 +98,17 @@ class ModuleManagerServiceProvider extends ServiceProvider
         $this->app->bind(ZipModuleExtractor::class, function () {
             return new ZipModuleExtractor(base_path('Modules'));
         });
+    }
+
+    /**
+     * @return array{0: \GuzzleHttp\ClientInterface, 1: bool} the client and
+     *     whether it sends a token
+     */
+    private function githubClient($app): array
+    {
+        $token = $app->make(GithubTokenStore::class)->get();
+
+        return [$app->make(GithubClientFactory::class)->make($token), $token !== null];
     }
 
     public function boot()
@@ -178,6 +209,8 @@ class ModuleManagerServiceProvider extends ServiceProvider
                 'githubUrlFieldHasError' => SettingsErrorPresenter::githubUrlFieldHasError($errorKeys),
                 'activeInstallTab' => SettingsErrorPresenter::activeInstallTab($errorKeys),
                 'catalog' => $this->catalogEntries($savedRepoStore),
+                // Status only. The token itself never reaches the view.
+                'githubTokenStatus' => app(GithubTokenStore::class)->status(),
             ]);
         });
     }
