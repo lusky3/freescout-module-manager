@@ -66,7 +66,23 @@ composer install
 vendor/bin/phpunit --coverage-text
 ```
 
-For integration testing against a real instance:
+For automated integration testing against a real FreeScout instance
+(install, activation, update check, and in-place update over real HTTP,
+no Docker or root required):
+
+```bash
+./scripts/integration/run-local.sh           # newest FreeScout release
+./scripts/integration/run-local.sh 1.8.239   # last release before folder rename
+./scripts/integration/run-local.sh 1.8.231   # last release with Guzzle 6
+```
+
+The script downloads a throwaway static PHP 8.2 binary and embedded
+PostgreSQL under `/tmp/fs-testbed` and listens on `127.0.0.1:8099`.
+Only one local testbed instance can run on that directory and port at
+a time. Set `GITHUB_TOKEN` (or stay logged in with `gh auth login`) so
+GitHub API calls avoid the 60/hour anonymous rate limit.
+
+For interactive manual testing in Docker:
 
 ```bash
 ./scripts/setup-dev-env.sh
