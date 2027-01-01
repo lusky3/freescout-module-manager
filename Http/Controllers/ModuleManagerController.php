@@ -150,7 +150,7 @@ class ModuleManagerController extends Controller
             return redirect()->back()->withErrors([
                 'github_token' => __(
                     'That does not look like a GitHub token. '
-                    . 'Paste it exactly as GitHub shows it: 8 to 255 characters, no spaces.'
+                    . 'Paste it exactly as GitHub shows it: 8 to 1024 characters, no spaces.'
                 ),
             ]);
         }

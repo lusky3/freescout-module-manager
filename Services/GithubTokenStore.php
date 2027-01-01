@@ -24,7 +24,7 @@ class GithubTokenStore
 
     private const MIN_LENGTH = 8;
 
-    private const MAX_LENGTH = 255;
+    private const MAX_LENGTH = 1024;
 
     private OptionStoreInterface $options;
 

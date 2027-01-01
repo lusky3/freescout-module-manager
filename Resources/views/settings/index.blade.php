@@ -213,7 +213,7 @@
                             class="form-control"
                             autocomplete="new-password"
                             spellcheck="false"
-                            maxlength="300"
+                            maxlength="1100"
                             @if ($errors->has('github_token')) autofocus aria-invalid="true" aria-describedby="github_token-error" @endif
                         >
                         @if ($errors->has('github_token'))

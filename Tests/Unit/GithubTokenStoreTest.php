@@ -92,7 +92,7 @@ class GithubTokenStoreTest extends TestCase
             'empty' => [''],
             'only spaces' => ['    '],
             'too short' => ['abc'],
-            'too long' => [str_repeat('a', 256)],
+            'too long' => [str_repeat('a', 1025)],
             'inner space' => ['ghp_abcd efghijkl'],
             'inner tab' => ["ghp_abcd\tefghijkl"],
             'inner newline' => ["ghp_abcd\nefghijkl"],
@@ -104,8 +104,13 @@ class GithubTokenStoreTest extends TestCase
         ];
     }
 
+    public function test_clean_accepts_a_377_character_actions_token(): void
+    {
+        $this->assertNotNull($this->store()->clean('ghs_' . str_repeat('A1b2', 93)));
+    }
+
     public function test_clean_accepts_the_longest_allowed_token(): void
     {
-        $this->assertNotNull($this->store()->clean(str_repeat('a', 255)));
+        $this->assertNotNull($this->store()->clean(str_repeat('a', 1024)));
     }
 }
