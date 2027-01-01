@@ -58,13 +58,6 @@ class GithubTokenStoreTest extends TestCase
 
         $this->assertNull($store->get());
         $this->assertSame(GithubTokenStore::STATUS_UNREADABLE, $store->status());
-    }
-
-    public function test_an_unreadable_token_can_be_replaced_and_removed(): void
-    {
-        $options = new FakeOptionStore();
-        (new GithubTokenStore($options, new FakeTokenCipher('old-key')))->set(self::TOKEN);
-        $store = new GithubTokenStore($options, new FakeTokenCipher('new-key'));
 
         $store->set('ghp_replacementtoken123');
         $this->assertSame('ghp_replacementtoken123', $store->get());
@@ -104,13 +97,10 @@ class GithubTokenStoreTest extends TestCase
         ];
     }
 
-    public function test_clean_accepts_a_377_character_actions_token(): void
+    public function test_clean_accepts_long_tokens_up_to_the_limit(): void
     {
+        // GitHub Actions installation tokens are 377 characters.
         $this->assertNotNull($this->store()->clean('ghs_' . str_repeat('A1b2', 93)));
-    }
-
-    public function test_clean_accepts_the_longest_allowed_token(): void
-    {
         $this->assertNotNull($this->store()->clean(str_repeat('a', 1024)));
     }
 }
