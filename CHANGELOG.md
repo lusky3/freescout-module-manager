@@ -14,6 +14,18 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- Install and Update no longer delete another repository's module folder.
+  Leftover folders holding the same alias are removed only when their whole
+  name is one that this module's own Install or Update can have created for
+  the saved repo (`{repo}-{ref}` as GitHub names the archive folder,
+  `{repo}-{full commit SHA}`, or the recorded folder). Any other folder, such
+  as `foo-pro-main` next to a saved `acme/foo`, is refused before anything on
+  disk changes, and the message names it and says to remove it by hand.
+- A module left in two folders by v1.3.x no longer shows "Up to date" without
+  an Update button. The settings page now shows Update plus a short notice
+  that two copies were found; one click leaves a single folder with the newest
+  version. If the second folder is not ours, the notice says to remove it by
+  hand.
 - Updating an activated module now works. Modules are installed into the
   folder FreeScout expects (from the first provider in `module.json`)
   instead of `Modules/{repo}-{ref}`, so FreeScout no longer renames the

@@ -3,6 +3,7 @@
 namespace Modules\ModuleManager\Services;
 
 use Modules\ModuleManager\Services\Support\InstallContext;
+use Modules\ModuleManager\Services\Support\OwnedFolderRules;
 
 /**
  * Decides, before anything on disk changes, where a module goes and what it
@@ -11,8 +12,9 @@ use Modules\ModuleManager\Services\Support\InstallContext;
  *
  * Ownership rules: an upload (no context) never replaces anything. A saved
  * repository may only replace a module it recorded installing itself, and
- * may only delete leftover "<repo>-" folders of that same alias. Two saved
- * repositories for different GitHub repos that recorded the same alias are
+ * may only delete leftover folders of that same alias that its own installs
+ * can have created (see OwnedFolderRules); any other folder is refused by
+ * name. Two saved repositories for different GitHub repos that recorded the same alias are
  * refused, since neither can prove which one owns the folder.
  */
 class InstallPlanner
@@ -71,13 +73,14 @@ class InstallPlanner
             return $taken ? $this->refuse($this->notThisModule($folder, $alias)) : $this->proceed(false);
         }
 
-        $duplicates = $this->duplicatesOf($existing, $folder, $context->repo->repo . '-');
-        if ($duplicates === null) {
+        $foreign = $this->firstForeign($existing, $folder, $context);
+        if ($foreign !== null) {
             return $this->refuse(
-                "Module '{$alias}' is also installed in a folder this repository did not create; "
-                . 'remove it manually and try again.'
+                "Module '{$alias}' is also installed in the folder '{$foreign}', which this repository "
+                . "did not create. Nothing was changed; remove the folder '{$foreign}' by hand and try again."
             );
         }
+        $duplicates = array_values(array_diff($existing, [$folder]));
 
         $replace = in_array($folder, $existing, true);
         if (!$replace && $taken) {
@@ -116,27 +119,18 @@ class InstallPlanner
     }
 
     /**
-     * The other folders holding this alias that may be deleted after a
-     * successful install: only those named "<repo>-...". Returns null if any
-     * is not named that way, since it was not created by this repository.
-     *
-     * @return string[]|null
+     * The first other folder holding this alias that this repository cannot
+     * have created, or null when every other one is ours to remove.
      */
-    private function duplicatesOf(array $existing, string $folder, string $ownPrefix): ?array
+    private function firstForeign(array $existing, string $folder, InstallContext $context): ?string
     {
-        $duplicates = [];
-
         foreach ($existing as $name) {
-            if ($name === $folder) {
-                continue;
+            if ($name !== $folder && !OwnedFolderRules::isOurs($context->repo, $name)) {
+                return $name;
             }
-            if (strncasecmp($name, $ownPrefix, strlen($ownPrefix)) !== 0) {
-                return null;
-            }
-            $duplicates[] = $name;
         }
 
-        return $duplicates;
+        return null;
     }
 
     private function isTaken(string $folder): bool

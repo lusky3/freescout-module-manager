@@ -150,6 +150,17 @@
                                 @else
                                     <span class="text-muted">{{ __('Not checked yet') }}</span>
                                 @endif
+                                @if (!empty($duplicateFolders[$repo->id]))
+                                    @php $dupes = $duplicateFolders[$repo->id]; @endphp
+                                    <br>
+                                    @if (!empty($dupes['foreign']))
+                                        <span class="label label-danger">{{ __('Two copies found') }}</span>
+                                        <small class="text-danger">{{ __('Another folder holds this module: :folders. This repository did not create it, so remove it by hand.', ['folders' => implode(', ', array_merge($dupes['foreign'], $dupes['ours']))]) }}</small>
+                                    @else
+                                        <span class="label label-warning">{{ __('Two copies found') }}</span>
+                                        <small class="text-muted">{{ __('Two copies of this module were found (:folders). Update repairs it.', ['folders' => implode(', ', $dupes['ours'])]) }}</small>
+                                    @endif
+                                @endif
                                 @if ($repo->latestCheckedAt)
                                     <br><small class="text-muted">{{ __('Checked :date', ['date' => date('M j, Y g:ia', strtotime($repo->latestCheckedAt))]) }}</small>
                                 @endif
@@ -163,7 +174,7 @@
                                     {{ csrf_field() }}
                                     <button type="submit" class="btn btn-sm btn-default">{{ __('Check for Updates') }}</button>
                                 </form>
-                                @if (!empty($installedFolders[$repo->id]) && $updateAvailable === true)
+                                @if (!empty($installedFolders[$repo->id]) && ($updateAvailable === true || !empty($duplicateFolders[$repo->id])))
                                     <form method="post" action="{{ route('modulemanager_update_repo', $repo->id) }}" style="display:inline; margin-left: 10px;">
                                         {{ csrf_field() }}
                                         <button type="submit" class="btn btn-sm btn-success">{{ __('Update') }}</button>
