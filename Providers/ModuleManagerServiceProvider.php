@@ -172,6 +172,7 @@ class ModuleManagerServiceProvider extends ServiceProvider
             $view->with([
                 'repos' => $repos,
                 'installedFolders' => $this->installedFolders($repos),
+                'duplicateFolders' => $this->duplicateFolders($repos),
                 'addRepoFields' => SettingsErrorPresenter::REPO_FIELDS,
                 'generalErrorKeys' => collect(SettingsErrorPresenter::generalErrorKeys($errorKeys)),
                 'firstInvalidRepoField' => SettingsErrorPresenter::firstInvalidRepoField($errorKeys),
@@ -206,6 +207,17 @@ class ModuleManagerServiceProvider extends ServiceProvider
         }
 
         return $folders;
+    }
+
+    /**
+     * @param \Modules\ModuleManager\Services\Support\SavedRepo[] $repos
+     * @return array<string, string[]>
+     */
+    private function duplicateFolders(array $repos): array
+    {
+        $locator = new \Modules\ModuleManager\Services\ModuleLocator(base_path('Modules'));
+
+        return (new \Modules\ModuleManager\Services\DuplicateFolderFinder($locator))->find($repos);
     }
 
     private function seedDefaultRepos(): void
