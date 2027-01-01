@@ -12,8 +12,8 @@ All notable changes to this project are documented here. Format follows
   repos and a higher API rate limit. It is stored encrypted, never sent back
   to the browser, and sent only to `api.github.com`, not to the
   `codeload.github.com` download redirect. With a token, archives are
-  fetched from the API zipball endpoint, and leftover `{owner}-{repo}-...`
-  folders are cleaned up on update. Clear messages cover a rejected token,
+  fetched from the API zipball endpoint, and leftover `{owner}-{repo}-{SHA}`
+  folders (exact name, 7 or 40 hex characters) are cleaned up on update. Clear messages cover a rejected token,
   a repo the token cannot see, a blocking organization and the rate limit.
 - Real-FreeScout integration CI workflow and local test scripts covering
   install, activation, update check, and in-place update on the newest

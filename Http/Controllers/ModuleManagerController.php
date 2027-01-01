@@ -139,7 +139,10 @@ class ModuleManagerController extends Controller
     public function saveGithubToken(Request $request)
     {
         $input = $request->input('github_token');
-        $input = is_string($input) ? $input : '';
+        if ($input !== null && !is_string($input)) {
+            return $this->invalidTokenResponse();
+        }
+        $input = (string) $input;
 
         if (trim($input, " \t\r\n") === '') {
             return redirect()->back()->with('success', __('No new token entered; the current setting was kept.'));
@@ -147,17 +150,22 @@ class ModuleManagerController extends Controller
 
         $token = $this->tokenStore->clean($input);
         if ($token === null) {
-            return redirect()->back()->withErrors([
-                'github_token' => __(
-                    'That does not look like a GitHub token. '
-                    . 'Paste it exactly as GitHub shows it: 8 to 1024 characters, no spaces.'
-                ),
-            ]);
+            return $this->invalidTokenResponse();
         }
 
         $this->tokenStore->set($token);
 
         return redirect()->back()->with('success', __('GitHub token saved.'));
+    }
+
+    private function invalidTokenResponse()
+    {
+        return redirect()->back()->withErrors([
+            'github_token' => __(
+                'That does not look like a GitHub token. '
+                . 'Paste it exactly as GitHub shows it: 8 to 1024 characters, no spaces.'
+            ),
+        ]);
     }
 
     public function removeGithubToken()
