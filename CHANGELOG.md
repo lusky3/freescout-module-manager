@@ -22,8 +22,14 @@ All notable changes to this project are documented here. Format follows
   on disk, so they come back for modules installed by earlier versions.
 - Update and re-Install replace the module in place with a rollback if the
   swap fails, instead of creating a second folder with the same module
-  name. Duplicate `{repo}-...` folders left by earlier versions are removed
-  after a successful update.
+  name.
+- A module that earlier versions left in two folders can be repaired with one
+  click. The settings page lists every folder holding the module under "More
+  than one copy found" and shows Update, even when the module is up to date.
+  Update keeps one copy and removes only leftovers whose whole name this
+  module can have created for that saved repository. If any other folder holds
+  the same module, it changes nothing, names the folder and asks you to remove
+  it by hand.
 - Updating an active module runs `freescout:module-install` (migrations and
   public symlink) as FreeScout's own updater does, and reports a failure
   instead of plain success.

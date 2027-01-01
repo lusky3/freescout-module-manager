@@ -66,6 +66,19 @@ trait ModuleInstallFixtures
         file_put_contents($this->modulesDir . '/' . $folder . '/module.json', $manifest);
     }
 
+    /** A module folder whose first provider sits in the Modules\\<$namespace> namespace. */
+    private function moduleWithProvider(string $folder, string $alias, string $namespace): void
+    {
+        mkdir($this->modulesDir . '/' . $folder, 0777, true);
+        $manifest = json_encode([
+            'name' => $folder,
+            'alias' => $alias,
+            'version' => '1.0.0',
+            'providers' => ['Modules\\' . $namespace . '\\Providers\\P'],
+        ]);
+        file_put_contents($this->modulesDir . '/' . $folder . '/module.json', $manifest);
+    }
+
     private function version(string $folder): string
     {
         $manifest = json_decode(file_get_contents($this->modulesDir . '/' . $folder . '/module.json'), true);

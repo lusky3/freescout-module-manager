@@ -15,7 +15,7 @@ namespace Modules\ModuleManager\Services;
 class ModuleLocator
 {
     /** Folder FreeScout core expects must always be a plain PHP identifier. */
-    private const IDENTIFIER_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
+    private const IDENTIFIER_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*\z/';
 
     private string $modulesDir;
 
