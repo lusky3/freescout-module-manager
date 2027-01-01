@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.4] - 2027-01-01
 
 ### Added
 
@@ -33,7 +33,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Changed
 
-- Re-reviewed all 27 catalog entries, added commit SHAs, and removed ten.
+- Re-reviewed all 27 catalog entries against their current code and recorded
+  the reviewed commit of each. Seventeen remain. Removed because they do not
+  meet the catalog criteria or do not work after a one-click install:
+  FreeScoutGPT, HostetskiGPT, Postal, Internal Conversations, seven, LJPc
+  calendar module, SAML 2.0 SSO, Aarhus Unsub, Stripe and Twilio. Modules you
+  already installed or saved are not affected.
+- The release ZIP no longer contains tests, CI files and development scripts.
 
 ## [1.3.3] - 2026-09-05
 
