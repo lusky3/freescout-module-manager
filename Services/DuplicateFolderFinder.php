@@ -8,7 +8,10 @@ use Modules\ModuleManager\Services\Support\SavedRepo;
 /**
  * Finds saved repositories whose module alias is held by more than one folder
  * under Modules/ (two copies left behind by v1.3.x), so the settings page can
- * offer the Update that repairs it. Folders an Update may remove ("ours") are
+ * offer the Update that repairs it. The folder FreeScout expects for a module
+ * (the name from its own provider) is the copy that stays and is never listed.
+ * Every other folder is classified, so a foreign one is never mistaken for the
+ * copy that stays. Folders an Update may remove ("ours") are
  * told apart from folders it must refuse to touch ("foreign").
  */
 class DuplicateFolderFinder
@@ -55,10 +58,9 @@ class DuplicateFolderFinder
             return null;
         }
 
-        $kept = $this->locator->locate($repo->installedAlias);
         $entry = ['ours' => [], 'foreign' => []];
         foreach ($folders as $folder) {
-            if ($folder === $kept) {
+            if ($this->locator->expectedFolder($this->locator->readManifest($folder)) === $folder) {
                 continue;
             }
             $key = $this->rules->isOurs($repo, $folder) ? 'ours' : 'foreign';

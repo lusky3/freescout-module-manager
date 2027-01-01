@@ -155,7 +155,7 @@
                                     <br>
                                     @if (!empty($dupes['foreign']))
                                         <span class="label label-danger">{{ __('Two copies found') }}</span>
-                                        <small class="text-danger">{{ __('Another folder holds this module: :folders. This repository did not create it, so remove it by hand.', ['folders' => implode(', ', array_merge($dupes['foreign'], $dupes['ours']))]) }}</small>
+                                        <small class="text-danger">{{ __('Another folder holds this module: :folders. This repository did not create it, so remove it by hand. Update can be used after it is removed.', ['folders' => implode(', ', $dupes['foreign'])]) }}</small>
                                     @else
                                         <span class="label label-warning">{{ __('Two copies found') }}</span>
                                         <small class="text-muted">{{ __('Two copies of this module were found (:folders). Update repairs it.', ['folders' => implode(', ', $dupes['ours'])]) }}</small>

@@ -26,7 +26,7 @@ class DuplicateFolderFinderTest extends TestCase
 
     public function test_the_finder_reports_second_copies_and_whose_they_are(): void
     {
-        $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.0');
+        $this->moduleWithProvider('QuietAutoClosed', 'quietautoclosed', 'QuietAutoClosed');
         $this->module('foo-main', 'quietautoclosed', '1.0.0');
         $this->module('foo-pro-main', 'quietautoclosed', '1.0.0');
         $this->module('Single', 'single', '1.0.0');
