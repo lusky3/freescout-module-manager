@@ -73,11 +73,19 @@ class DuplicateFolderFinderTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{0: string[]}> */
+    public function folderLists(): array
+    {
+        return array_map(function (array $set): array {
+            return [$set[0]];
+        }, $this->folderSets());
+    }
+
     /**
-     * @dataProvider folderSets
+     * @dataProvider folderLists
      * @param string[] $folders
      */
-    public function test_two_or_more_folders_are_all_listed(array $folders, string $target): void
+    public function test_two_or_more_folders_are_all_listed(array $folders): void
     {
         foreach ($folders as $folder) {
             $this->module($folder, 'quiet', '1.0.0');
