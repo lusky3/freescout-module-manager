@@ -55,14 +55,6 @@ class OwnedFolderRulesTest extends TestCase
         ];
     }
 
-    public function test_zipball_folders_are_ours_with_a_short_or_full_sha(): void
-    {
-        $rules = new OwnedFolderRules();
-        $this->assertTrue($rules->isOurs($this->repo(), 'acme-foo-0123abc'));
-        $this->assertTrue($rules->isOurs($this->repo(), 'Acme-Foo-0123abc'));
-        $this->assertTrue($rules->isOurs($this->repo(), 'acme-foo-' . self::SHA));
-    }
-
     /** @dataProvider foreignNames */
     public function test_any_other_name_is_not_ours(SavedRepo $repo, string $folder): void
     {
@@ -77,16 +69,9 @@ class OwnedFolderRulesTest extends TestCase
             '<repo>-<other words>' => [$this->repo(), 'foo-old'],
             'repo name is a prefix of another repo' => [$this->repo('foo', 'main'), 'foobar-main'],
             'other repo, same ref, no hyphen boundary' => [$this->repo('foo', 'main'), 'foomain'],
-            'short sha without the owner' => [$this->repo(), 'foo-0123456'],
-            'zipball folder of another owner' => [$this->repo(), 'other-foo-0123456'],
-            'zipball folder of another repo' => [$this->repo(), 'acme-foo-pro-0123456'],
-            'zipball prefix with words, not a sha' => [$this->repo(), 'acme-foo-pro'],
-            'zipball prefix with a sha of 8 characters' => [$this->repo(), 'acme-foo-01234567'],
-            'zipball prefix with a sha of 6 characters' => [$this->repo(), 'acme-foo-012345'],
-            'zipball prefix with a sha of 41 characters' => [$this->repo(), 'acme-foo-' . self::SHA . '0'],
-            'zipball prefix with non-hex of 7 characters' => [$this->repo(), 'acme-foo-zzzzzzz'],
-            'zipball prefix with upper case sha' => [$this->repo(), 'acme-foo-ABCDEF0'],
-            'zipball folder with a trailing newline' => [$this->repo(), "acme-foo-0123456\n"],
+            'short sha' => [$this->repo(), 'foo-0123456'],
+            '<owner>-<repo>-<7 hex> unless recorded' => [$this->repo(), 'acme-foo-0123abc'],
+            '<owner>-<repo>-<40 hex> unless recorded' => [$this->repo(), 'acme-foo-' . self::SHA],
             'sha of 39 characters' => [$this->repo(), 'foo-' . substr(self::SHA, 1)],
             'sha of 41 characters' => [$this->repo(), 'foo-' . self::SHA . '0'],
             '40 characters that are not hex' => [$this->repo(), 'foo-' . str_repeat('z', 40)],

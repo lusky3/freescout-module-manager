@@ -92,33 +92,27 @@ class ZipModuleExtractorReplaceTest extends TestCase
         $this->assertSame(['QuietAutoClosed'], $this->entries());
     }
 
-    public function test_a_zipball_named_owner_repo_sha_updates_in_place_and_cleans_its_own_leftovers(): void
+    /** @dataProvider zipballLookingFolders */
+    public function test_a_zipball_looking_folder_that_was_not_recorded_is_never_deleted(string $leftover): void
     {
         $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('lusky3-freescout-quiet-autoclosed-aaaaaaa', 'quietautoclosed', '1.0.2');
+        $this->module($leftover, 'quietautoclosed', '1.0.2');
 
         $result = (new ZipModuleExtractor($this->modulesDir))->extract(
             $this->zip('lusky3-freescout-quiet-autoclosed-0123abc', $this->manifest('1.0.3')),
             $this->context($this->repo('quietautoclosed'))
         );
 
-        $this->assertTrue($result->success, (string) $result->error);
-        $this->assertSame(['QuietAutoClosed'], $this->entries());
-        $this->assertSame('1.0.3', $this->version('QuietAutoClosed'));
+        $this->assertFalse($result->success);
+        $this->assertSame(['QuietAutoClosed', $leftover], $this->entries());
     }
 
-    public function test_owner_prefix_cleanup_is_case_insensitive(): void
+    public function zipballLookingFolders(): array
     {
-        $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('Lusky3-Freescout-Quiet-Autoclosed-aaaaaaa', 'quietautoclosed', '1.0.2');
-
-        $result = (new ZipModuleExtractor($this->modulesDir))->extract(
-            $this->zip('x-0123abc', $this->manifest('1.0.3')),
-            $this->context($this->repo('quietautoclosed'))
-        );
-
-        $this->assertTrue($result->success, (string) $result->error);
-        $this->assertSame(['QuietAutoClosed'], $this->entries());
+        return [
+            'short sha' => ['lusky3-freescout-quiet-autoclosed-aaaaaaa'],
+            'full sha' => ['lusky3-freescout-quiet-autoclosed-' . str_repeat('a', 40)],
+        ];
     }
 
     public function test_a_folder_that_only_shares_the_owner_name_is_never_deleted(): void

@@ -73,4 +73,26 @@ class ZipModuleExtractorNoProviderTest extends TestCase
         $this->assertSame(['foo-main'], $this->listing());
         $this->assertSame('2.0.0', $this->version('foo-main'));
     }
+
+    public function test_zipball_updates_with_new_commit_ids_leave_one_folder(): void
+    {
+        $repo = new SavedRepo(
+            'id1',
+            'acme',
+            'foo',
+            'main',
+            'Foo',
+            'quietautoclosed',
+            'acme-foo-0123abc'
+        );
+        $this->module('acme-foo-0123abc', 'quietautoclosed', '1.0.0');
+
+        $result = (new ZipModuleExtractor($this->modulesDir))->extract(
+            $this->zip('acme-foo-4567def', $this->bare()),
+            new InstallContext($repo, [$repo])
+        );
+
+        $this->assertTrue($result->success, (string) $result->error);
+        $this->assertSame(['acme-foo-4567def'], $this->listing());
+    }
 }

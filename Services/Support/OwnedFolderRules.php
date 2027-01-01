@@ -11,8 +11,6 @@ namespace Modules\ModuleManager\Services\Support;
  *   - the exact folder recorded as installed for it;
  *   - "<repo>-<full 40-character lowercase commit SHA>", which is what an
  *     Update of a branch (or a pinned tag) downloads;
- *   - "<owner>-<repo>-<hex commit SHA>", 7 or 40 characters, which is the
- *     folder of a zipball from the API endpoint (used with a GitHub token);
  *   - "<repo>-<ref>" for the saved ref, the latest known ref or the recorded
  *     installed marker, named the way GitHub names an archive folder: slashes
  *     become dashes and the "v" of a tag like "v1.0.1" is dropped.
@@ -22,15 +20,10 @@ namespace Modules\ModuleManager\Services\Support;
 class OwnedFolderRules
 {
     private const FULL_SHA_PATTERN = '/^[0-9a-f]{40}\z/';
-    private const ZIPBALL_SHA_PATTERN = '/^(?:[0-9a-f]{7}|[0-9a-f]{40})\z/';
 
     public function isOurs(SavedRepo $repo, string $folder): bool
     {
         if ($repo->installedFolder !== null && $folder === $repo->installedFolder) {
-            return true;
-        }
-
-        if ($this->isZipballFolder($repo, $folder)) {
             return true;
         }
 
@@ -40,16 +33,6 @@ class OwnedFolderRules
         }
 
         return preg_match(self::FULL_SHA_PATTERN, $suffix) === 1 || $this->matchesAKnownRef($repo, $suffix);
-    }
-
-    private function isZipballFolder(SavedRepo $repo, string $folder): bool
-    {
-        $prefix = $repo->owner . '-' . $repo->repo . '-';
-        if (strncasecmp($folder, $prefix, strlen($prefix)) !== 0) {
-            return false;
-        }
-
-        return preg_match(self::ZIPBALL_SHA_PATTERN, (string) substr($folder, strlen($prefix))) === 1;
     }
 
     /**
