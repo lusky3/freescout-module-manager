@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Optional GitHub token on the settings page (admins only) for private
+  repos and a higher API rate limit. It is stored encrypted, never sent
+  back to the browser, and sent only to `api.github.com`, not to the
+  `codeload.github.com` download redirect. With a token, archives are
+  fetched from the API zipball endpoint. Clear messages cover a rejected
+  token, a repo the token cannot see, a blocking organization and the
+  rate limit.
+- With a GitHub token in the environment, the real-FreeScout integration
+  scripts save it through the settings form and check that it never
+  appears in the page or the logs.
+
 ## [1.3.4] - 2027-01-01
 
 ### Added

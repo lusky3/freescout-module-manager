@@ -5,6 +5,7 @@ namespace Modules\ModuleManager\Services;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Modules\ModuleManager\Services\Exceptions\GithubDownloadException;
+use Modules\ModuleManager\Services\Support\GithubErrors;
 use Modules\ModuleManager\Services\Support\UpdateTarget;
 use Psr\Http\Message\ResponseInterface;
 
@@ -33,9 +34,15 @@ class UpdateChecker
 {
     private ClientInterface $client;
 
-    public function __construct(ClientInterface $client)
+    private bool $authenticated;
+
+    private GithubErrors $errors;
+
+    public function __construct(ClientInterface $client, bool $authenticated = false)
     {
         $this->client = $client;
+        $this->authenticated = $authenticated;
+        $this->errors = new GithubErrors();
     }
 
     /**
@@ -163,7 +170,8 @@ class UpdateChecker
             ]);
         } catch (GuzzleException $e) {
             throw new GithubDownloadException(
-                "Could not reach GitHub to check for updates to {$owner}/{$repo}: {$e->getMessage()}"
+                "Could not reach GitHub to check for updates to {$owner}/{$repo}: "
+                . $this->errors->scrubUrls($e->getMessage())
             );
         }
     }
@@ -171,6 +179,13 @@ class UpdateChecker
     private function assertSuccessStatus(ResponseInterface $response, string $owner, string $repo): void
     {
         $status = $response->getStatusCode();
+
+        $tokenMessage = $this->authenticated && ($status < 200 || $status >= 300)
+            ? $this->errors->forToken($status, $response, "{$owner}/{$repo}")
+            : null;
+        if ($tokenMessage !== null) {
+            throw new GithubDownloadException($tokenMessage);
+        }
 
         if ($status === 403) {
             $remaining = $response->getHeaderLine('X-RateLimit-Remaining');

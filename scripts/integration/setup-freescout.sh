@@ -3,10 +3,9 @@
 # from MODULE_SRC into Modules/ModuleManager, runs migrations, creates an admin
 # user, and starts PHP's built-in server.
 #
-# Never modifies MODULE_SRC. When GITHUB_TOKEN is set, only the test copy of
-# ModuleManagerServiceProvider.php is patched to pass the token from the server
-# environment to api.github.com clients. The token is never printed or written
-# to disk.
+# Never modifies MODULE_SRC or the copied module code. GitHub authentication is
+# not set up here: run-integration.sh saves GITHUB_TOKEN through the module's
+# own "GitHub access" settings form, so the real authenticated code path runs.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,41 +89,6 @@ else
     cp -a "$MODULE_SRC/." "$FREESCOUT_DIR/Modules/ModuleManager/"
 fi
 
-# Authenticate api.github.com calls from the test copy only, keeping the token
-# strictly in the PHP server's process environment.
-TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
-if [ -n "$TOKEN" ]; then
-    PROVIDER_FILE="$FREESCOUT_DIR/Modules/ModuleManager/Providers/ModuleManagerServiceProvider.php"
-    "$PHP_BIN" -- "$PROVIDER_FILE" <<'PHP'
-<?php
-$path = $argv[1];
-$src = file_get_contents($path);
-if ($src === false) {
-    fwrite(STDERR, "Could not read provider file.\n");
-    exit(1);
-}
-$count = 0;
-$clientExpr = 'new Client(["headers" => ["Authorization" => "Bearer " . getenv("INTEGRATION_GH_TOKEN")]])';
-foreach (['GithubRepoResolver', 'UpdateChecker'] as $class) {
-    $needle = "new {$class}(new Client())";
-    $replacement = "new {$class}({$clientExpr})";
-    $n = 0;
-    $src = str_replace($needle, $replacement, $src, $n);
-    $count += $n;
-}
-if ($count !== 2) {
-    fwrite(STDERR, "Expected to patch 2 GitHub API clients in test copy, patched {$count}.\n");
-    exit(1);
-}
-if (file_put_contents($path, $src) === false) {
-    fwrite(STDERR, "Could not write patched provider file.\n");
-    exit(1);
-}
-PHP
-    "$PHP_BIN" -l "$PROVIDER_FILE" >/dev/null
-    printf 'Patched test copy of ModuleManagerServiceProvider.php to authenticate api.github.com calls.\n'
-fi
-
 cd "$FREESCOUT_DIR"
 cp .env.example .env
 
@@ -206,8 +170,7 @@ rm -f "$SERVER_LOG" "$PID_FILE"
 printf 'Starting PHP built-in server on http://%s:%s...\n' "$APP_HOST" "$APP_PORT"
 (
     cd "$FREESCOUT_DIR/public"
-    INTEGRATION_GH_TOKEN="$TOKEN" \
-        nohup "$PHP_BIN" -S "${APP_HOST}:${APP_PORT}" "$FREESCOUT_DIR/server.php" \
+    nohup "$PHP_BIN" -S "${APP_HOST}:${APP_PORT}" "$FREESCOUT_DIR/server.php" \
         >"$SERVER_LOG" 2>&1 < /dev/null &
     printf '%s\n' "$!" > "$PID_FILE"
 )

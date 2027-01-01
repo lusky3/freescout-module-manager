@@ -2,6 +2,10 @@
 # Runs the real-HTTP integration test against a running FreeScout instance:
 #   1. Logs in as admin
 #   2. Activates ModuleManager and verifies its settings page loads (200)
+#   2b. If GITHUB_TOKEN (or GH_TOKEN) is set, saves it through the "GitHub
+#      access" form, so every later GitHub call is authenticated. Asserts the
+#      page shows a token is set and that the token is not in the page, the
+#      FreeScout logs or the server log. Without a token, runs anonymously.
 #   3. Saves lusky3/freescout-quiet-autoclosed at v1.0.1, installs, activates
 #   4. Checks for updates, asserts the Update button is present, updates
 #   5. Verifies post-update HTTP responses, filesystem, PHP class loading,
@@ -10,7 +14,12 @@
 # Exit codes:
 #   0  - all assertions passed
 #   1  - assertion / product failure
-#   75 - GitHub API or network outage (distinguishable from product failures)
+#   75 - GitHub API or network outage (distinguishable from product failures);
+#        includes running out of rate limit. A rejected token is a failure.
+#
+# TOKEN_FORM=optional skips the token step (with a message) when the settings
+# page has no token form, for testing releases that predate the setting. The
+# default, required, makes a missing form a failure.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,6 +50,9 @@ TARGET_NAME_FRAGMENT="${TARGET_NAME_FRAGMENT:-quiet}"
 TARGET_EXPECTED_FILE="${TARGET_EXPECTED_FILE:-Public/img/icon.svg}"
 TARGET_PUBLIC_ASSET="${TARGET_PUBLIC_ASSET:-/modules/quietautoclosed/img/icon.svg}"
 CHECK_SELF="${CHECK_SELF:-1}"
+TOKEN_FORM="${TOKEN_FORM:-required}"
+IT_TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+TOKEN_FILE="$WORK_DIR/gh-token.tmp"
 PHP_BIN="${PHP_BIN:-php}"
 
 COOKIE_JAR="$WORK_DIR/cookies.txt"
@@ -51,11 +63,28 @@ RESP_HEADERS="$WORK_DIR/resp.headers"
 
 TEST_FAILED=1
 
+# Copies stdin to stdout with the GitHub token replaced by ***. Everything the
+# diagnostics print from logs goes through it.
+redact() {
+    IT_TOKEN="$IT_TOKEN" python3 -c '
+import os, sys
+t = os.environ.get("IT_TOKEN", "")
+d = sys.stdin.read()
+sys.stdout.write(d.replace(t, "***") if t else d)
+'
+}
+
 dump_diagnostics() {
     local exit_code=$?
+    rm -f "$TOKEN_FILE"
     if [ "$TEST_FAILED" -eq 0 ] && [ "$exit_code" -eq 0 ]; then
         return 0
     fi
+    dump_diagnostics_body "$exit_code" 2>&1 | redact >&2
+}
+
+dump_diagnostics_body() {
+    local exit_code="$1"
 
     printf '\n========== DIAGNOSTICS (exit %s) ==========\n' "$exit_code" >&2
     printf '\n--- Modules/ listing (%s/Modules) ---\n' "$FREESCOUT_DIR" >&2
@@ -180,6 +209,15 @@ for m in re.finditer(r'<div[^>]*class="[^"]*alert-danger[^"]*"[^>]*>(.*?)</div>'
 PY
 )"
     if [ -n "$alerts" ]; then
+        # Running out of rate limit, even with a token, is an outage.
+        if printf '%s' "$alerts" | grep -qi 'rate limit'; then
+            fail_infra "GitHub rate limit during '${step_name}': ${alerts}"
+        fi
+        # Any other problem with the saved token (401, 403, 404) is a product
+        # or test-setup failure, not an outage.
+        if printf '%s' "$alerts" | grep -qi 'saved token'; then
+            fail_assertion "GitHub rejected the token during '${step_name}': ${alerts}"
+        fi
         if printf '%s' "$alerts" | grep -qiE 'rate limit|too many requests|could not reach github|could not download|github returned http (429|5[0-9]{2})|github refused|curl error|timed out|could not resolve host'; then
             fail_infra "GitHub or network error during '${step_name}': ${alerts}"
         fi
@@ -298,6 +336,76 @@ fi
 if ! grep -qi 'Module Manager' "$SETTINGS_HTML"; then
     fail_assertion "GET /app-settings/modulemanager did not render Module Manager settings page."
 fi
+
+# Step 2b: save the GitHub token through the settings form, if one is given.
+# The token is sent from a private temp file, never on a command line, and is
+# never printed. Failed assertions below name what failed, not the token.
+save_token() {
+    if [ -z "$IT_TOKEN" ]; then
+        printf 'Step 2b: no GITHUB_TOKEN set; running anonymously.\n'
+        return 0
+    fi
+    if ! grep -q 'name="github_token"' "$SETTINGS_HTML"; then
+        if [ "$TOKEN_FORM" = "optional" ]; then
+            printf 'Step 2b: SKIPPED, this version has no GitHub token form (TOKEN_FORM=optional); running anonymously.\n'
+            return 0
+        fi
+        fail_assertion "The settings page has no GitHub token form (name=\"github_token\"). Set TOKEN_FORM=optional only for releases that predate it."
+    fi
+
+    printf 'Step 2b: Saving the GitHub token through the settings form...\n'
+    ( umask 077; printf '%s' "$IT_TOKEN" > "$TOKEN_FILE" )
+    post_modulemanager "app-settings/modulemanager/github-token" \
+        --data-urlencode "github_token@${TOKEN_FILE}"
+
+    SETTINGS_CODE="$(fetch_page "app-settings/modulemanager" "$SETTINGS_HTML")"
+    if [ "$SETTINGS_CODE" != "200" ]; then
+        fail_assertion "GET /app-settings/modulemanager after saving the token returned HTTP ${SETTINGS_CODE}."
+    fi
+    check_settings_alerts "save-token" "$SETTINGS_HTML"
+    if ! grep -q 'A token is set' "$SETTINGS_HTML"; then
+        local field_error token_facts
+        field_error="$(python3 - "$SETTINGS_HTML" <<'PY'
+import html
+import re
+import sys
+
+content = open(sys.argv[1], "r", encoding="utf-8", errors="replace").read()
+m = re.search(r'id="github_token-error">(.*?)</span>', content, re.S)
+print(" ".join(html.unescape(m.group(1)).split()) if m else "no field error shown")
+PY
+)"
+        # Only the shape of the token, never its value.
+        token_facts="$(IT_TOKEN="$IT_TOKEN" python3 -c '
+import os
+t = os.environ["IT_TOKEN"]
+print("length %d, printable ASCII without spaces: %s" % (len(t), all(33 <= ord(c) <= 126 for c in t)))
+')"
+        fail_assertion "The settings page does not show that a token is set after saving it. Page said: ${field_error}. Token: ${token_facts}."
+    fi
+    if grep -qF -f "$TOKEN_FILE" "$SETTINGS_HTML"; then
+        fail_assertion "The GitHub token appears in the settings page HTML."
+    fi
+    rm -f "$TOKEN_FILE"
+    printf 'Verified the page shows a token is set and does not contain it.\n'
+}
+
+# Fails if the token is in the FreeScout logs, the server log or the last page.
+assert_token_not_leaked() {
+    [ -n "$IT_TOKEN" ] || return 0
+    ( umask 077; printf '%s' "$IT_TOKEN" > "$TOKEN_FILE" )
+    local target
+    for target in "$FREESCOUT_DIR"/storage/logs "$WORK_DIR/server.log" "$SETTINGS_HTML" "$PAGE_HTML"; do
+        if [ -e "$target" ] && grep -rqF -f "$TOKEN_FILE" "$target" 2>/dev/null; then
+            rm -f "$TOKEN_FILE"
+            fail_assertion "The GitHub token was found in ${target##*/}."
+        fi
+    done
+    rm -f "$TOKEN_FILE"
+    printf 'Verified the GitHub token is not in the FreeScout logs, the server log or the last pages.\n'
+}
+
+save_token
 
 # Step 3: Add saved repository at initial older tag
 printf 'Step 3: Saving repository %s/%s@%s...\n' "$TARGET_OWNER" "$TARGET_REPO" "$TARGET_INITIAL_TAG"
@@ -432,6 +540,8 @@ printf 'Step 9: Running PHP runtime & filesystem verification...\n'
     --name-fragment="$TARGET_NAME_FRAGMENT" \
     --expected-file="$TARGET_EXPECTED_FILE" \
     --check-self="$CHECK_SELF"
+
+assert_token_not_leaked
 
 TEST_FAILED=0
 printf 'All integration checks passed.\n'

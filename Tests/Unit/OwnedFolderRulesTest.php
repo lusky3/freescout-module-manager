@@ -70,6 +70,8 @@ class OwnedFolderRulesTest extends TestCase
             'repo name is a prefix of another repo' => [$this->repo('foo', 'main'), 'foobar-main'],
             'other repo, same ref, no hyphen boundary' => [$this->repo('foo', 'main'), 'foomain'],
             'short sha' => [$this->repo(), 'foo-0123456'],
+            '<owner>-<repo>-<7 hex> unless recorded' => [$this->repo(), 'acme-foo-0123abc'],
+            '<owner>-<repo>-<40 hex> unless recorded' => [$this->repo(), 'acme-foo-' . self::SHA],
             'sha of 39 characters' => [$this->repo(), 'foo-' . substr(self::SHA, 1)],
             'sha of 41 characters' => [$this->repo(), 'foo-' . self::SHA . '0'],
             '40 characters that are not hex' => [$this->repo(), 'foo-' . str_repeat('z', 40)],

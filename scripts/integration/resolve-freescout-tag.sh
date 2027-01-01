@@ -55,6 +55,12 @@ fi
 
 RATE_REMAINING="$(grep -i '^x-ratelimit-remaining:' "$HEADERS_FILE" 2>/dev/null | head -n 1 | awk -F': ' '{print $2}' | tr -d '\r' || true)"
 
+if [ "$HTTP_CODE" = "401" ]; then
+    # A rejected token is a failure of the setup, not an outage.
+    printf '[ASSERTION FAILED] GitHub rejected the token (HTTP 401) for %s.\n' "$REPO" >&2
+    exit 1
+fi
+
 if [ "$HTTP_CODE" = "403" ] || [ "$HTTP_CODE" = "429" ]; then
     log_infra_error "GitHub API returned HTTP ${HTTP_CODE} for ${REPO} (x-ratelimit-remaining: ${RATE_REMAINING:-unknown})."
     exit 75

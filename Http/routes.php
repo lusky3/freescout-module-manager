@@ -44,6 +44,14 @@ Route::group([
         'uses' => 'ModuleManagerController@updateRepo',
     ])->name('modulemanager_update_repo')->where('id', '[0-9a-f]+');
 
+    Route::post('/app-settings/modulemanager/github-token', [
+        'uses' => 'ModuleManagerController@saveGithubToken',
+    ])->name('modulemanager_save_github_token');
+
+    Route::delete('/app-settings/modulemanager/github-token', [
+        'uses' => 'ModuleManagerController@removeGithubToken',
+    ])->name('modulemanager_remove_github_token');
+
     Route::post('/app-settings/modulemanager/upload', [
         'uses' => 'ModuleManagerController@installFromUpload',
     ])->name('modulemanager_install_upload');
