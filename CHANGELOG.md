@@ -15,6 +15,11 @@ All notable changes to this project are documented here. Format follows
   fetched from the API zipball endpoint, and leftover `{owner}-{repo}-...`
   folders are cleaned up on update. Clear messages cover a rejected token,
   a repo the token cannot see, a blocking organization and the rate limit.
+- Real-FreeScout integration CI workflow and local test scripts covering
+  install, activation, update check, and in-place update on the newest
+  FreeScout release, 1.8.239 and 1.8.231. With a GitHub token in the
+  environment it saves the token through the settings form and checks that
+  it never appears in the page or the logs.
 
 ### Fixed
 

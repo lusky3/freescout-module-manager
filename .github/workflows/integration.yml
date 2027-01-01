@@ -1,0 +1,115 @@
+name: Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly check so upstream FreeScout releases cannot silently break module
+    # installation, activation, or updates.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      freescout_tag:
+        description: 'Optional FreeScout release tag (e.g. 1.8.257). Leave empty to test latest, 1.8.239 and 1.8.231.'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-versions:
+    name: Resolve FreeScout versions
+    runs-on: ubuntu-26.04
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve FreeScout release tags
+        id: versions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.freescout_tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            if ! [[ "$INPUT_TAG" =~ ^[0-9A-Za-z._-]+$ ]]; then
+              echo "::error::Invalid freescout_tag input: $INPUT_TAG"
+              exit 1
+            fi
+            echo "Using manually requested FreeScout tag: $INPUT_TAG"
+            matrix="$(jq -cn --arg tag "$INPUT_TAG" '[{label: "dispatch", tag: $tag, check_self: "1"}]')"
+          else
+            latest_tag="$(bash scripts/integration/resolve-freescout-tag.sh freescout-help-desk/freescout)"
+            echo "Resolved newest FreeScout release tag: $latest_tag"
+            # 1.8.239: last release before activation renames module folders.
+            # 1.8.231: last release that ships Guzzle 6.
+            matrix="$(jq -cn --arg latest "$latest_tag" '[
+              {label: "latest", tag: $latest, check_self: "1"},
+              {label: "pre-rename", tag: "1.8.239", check_self: "1"},
+              {label: "guzzle-6", tag: "1.8.231", check_self: "1"}
+            ]')"
+          fi
+          echo "Target matrix: $matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  integration:
+    name: FreeScout ${{ matrix.target.tag }} (${{ matrix.target.label }})
+    needs: resolve-versions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.resolve-versions.outputs.matrix) }}
+
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: freescout_root
+          MYSQL_DATABASE: freescout
+          MYSQL_USER: freescout
+          MYSQL_PASSWORD: freescout
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, xml, intl, bcmath, curl, fileinfo
+          coverage: none
+          tools: none
+
+      - name: Run real-FreeScout integration test
+        env:
+          FREESCOUT_TAG: ${{ matrix.target.tag }}
+          CHECK_SELF: ${{ matrix.target.check_self }}
+          WORK_DIR: ${{ runner.temp }}/fs-integration
+          FREESCOUT_DIR: ${{ runner.temp }}/fs-integration/fs
+          MODULE_SRC: ${{ github.workspace }}
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: freescout
+          DB_USERNAME: freescout
+          DB_PASSWORD: freescout
+          APP_HOST: 127.0.0.1
+          APP_PORT: '8099'
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash scripts/integration/run-ci.sh
