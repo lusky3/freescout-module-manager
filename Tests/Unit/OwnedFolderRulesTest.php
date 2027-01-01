@@ -33,7 +33,7 @@ class OwnedFolderRulesTest extends TestCase
     /** @dataProvider ownedNames */
     public function test_names_our_versions_can_create_are_ours(SavedRepo $repo, string $folder): void
     {
-        $this->assertTrue(OwnedFolderRules::isOurs($repo, $folder), $folder);
+        $this->assertTrue((new OwnedFolderRules())->isOurs($repo, $folder), $folder);
     }
 
     public function ownedNames(): array
@@ -58,7 +58,7 @@ class OwnedFolderRulesTest extends TestCase
     /** @dataProvider foreignNames */
     public function test_any_other_name_is_not_ours(SavedRepo $repo, string $folder): void
     {
-        $this->assertFalse(OwnedFolderRules::isOurs($repo, $folder), $folder);
+        $this->assertFalse((new OwnedFolderRules())->isOurs($repo, $folder), $folder);
     }
 
     public function foreignNames(): array

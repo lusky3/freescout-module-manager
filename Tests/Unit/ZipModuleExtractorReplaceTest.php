@@ -67,7 +67,7 @@ class ZipModuleExtractorReplaceTest extends TestCase
     public function test_update_removes_duplicates_left_by_older_versions(): void
     {
         $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('freescout-quiet-autoclosed-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'quietautoclosed', '1.0.3');
+        $this->module('freescout-quiet-autoclosed-' . str_repeat('a', 40), 'quietautoclosed', '1.0.3');
 
         $result = (new ZipModuleExtractor($this->modulesDir))->extract(
             $this->zip(self::TOP, $this->manifest('1.0.3')),

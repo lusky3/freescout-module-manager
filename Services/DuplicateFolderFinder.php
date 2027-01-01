@@ -15,9 +15,12 @@ class DuplicateFolderFinder
 {
     private ModuleLocator $locator;
 
+    private OwnedFolderRules $rules;
+
     public function __construct(ModuleLocator $locator)
     {
         $this->locator = $locator;
+        $this->rules = new OwnedFolderRules();
     }
 
     /**
@@ -58,7 +61,7 @@ class DuplicateFolderFinder
             if ($folder === $kept) {
                 continue;
             }
-            $key = OwnedFolderRules::isOurs($repo, $folder) ? 'ours' : 'foreign';
+            $key = $this->rules->isOurs($repo, $folder) ? 'ours' : 'foreign';
             $entry[$key][] = $folder;
         }
 

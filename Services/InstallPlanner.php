@@ -26,10 +26,13 @@ class InstallPlanner
 
     private ModuleLocator $locator;
 
+    private OwnedFolderRules $rules;
+
     public function __construct(string $modulesDir, ModuleLocator $locator)
     {
         $this->modulesDir = $modulesDir;
         $this->locator = $locator;
+        $this->rules = new OwnedFolderRules();
     }
 
     public function plan(string $folder, string $alias, ?InstallContext $context): array
@@ -125,7 +128,7 @@ class InstallPlanner
     private function firstForeign(array $existing, string $folder, InstallContext $context): ?string
     {
         foreach ($existing as $name) {
-            if ($name !== $folder && !OwnedFolderRules::isOurs($context->repo, $name)) {
+            if ($name !== $folder && !$this->rules->isOurs($context->repo, $name)) {
                 return $name;
             }
         }

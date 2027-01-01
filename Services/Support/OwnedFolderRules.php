@@ -21,28 +21,40 @@ class OwnedFolderRules
 {
     private const FULL_SHA_PATTERN = '/^[0-9a-f]{40}$/';
 
-    public static function isOurs(SavedRepo $repo, string $folder): bool
+    public function isOurs(SavedRepo $repo, string $folder): bool
     {
         if ($repo->installedFolder !== null && $folder === $repo->installedFolder) {
             return true;
         }
 
+        $suffix = $this->suffixAfterRepoName($repo, $folder);
+        if ($suffix === null) {
+            return false;
+        }
+
+        return preg_match(self::FULL_SHA_PATTERN, $suffix) === 1 || $this->matchesAKnownRef($repo, $suffix);
+    }
+
+    /**
+     * What follows "<repo>-" in the folder name, or null when the folder does
+     * not start with it or nothing follows.
+     */
+    private function suffixAfterRepoName(SavedRepo $repo, string $folder): ?string
+    {
         $prefix = $repo->repo . '-';
         if (strncasecmp($folder, $prefix, strlen($prefix)) !== 0) {
-            return false;
+            return null;
         }
 
         $suffix = (string) substr($folder, strlen($prefix));
-        if ($suffix === '') {
-            return false;
-        }
 
-        if (preg_match(self::FULL_SHA_PATTERN, $suffix) === 1) {
-            return true;
-        }
+        return $suffix === '' ? null : $suffix;
+    }
 
+    private function matchesAKnownRef(SavedRepo $repo, string $suffix): bool
+    {
         foreach ([$repo->ref, $repo->latestKnownRef, $repo->installedCommitSha] as $ref) {
-            if ($ref !== null && in_array($suffix, self::archiveSuffixes($ref), true)) {
+            if ($ref !== null && in_array($suffix, $this->archiveSuffixes($ref), true)) {
                 return true;
             }
         }
@@ -56,7 +68,7 @@ class OwnedFolderRules
      *
      * @return string[]
      */
-    private static function archiveSuffixes(string $ref): array
+    private function archiveSuffixes(string $ref): array
     {
         $name = str_replace('/', '-', trim($ref, '/'));
         if ($name === '') {

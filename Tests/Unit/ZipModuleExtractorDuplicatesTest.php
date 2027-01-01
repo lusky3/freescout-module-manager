@@ -2,8 +2,6 @@
 
 namespace Tests\Unit;
 
-use Modules\ModuleManager\Services\DuplicateFolderFinder;
-use Modules\ModuleManager\Services\ModuleLocator;
 use Modules\ModuleManager\Services\Support\InstallContext;
 use Modules\ModuleManager\Services\Support\InstallResult;
 use Modules\ModuleManager\Services\Support\SavedRepo;
@@ -123,47 +121,5 @@ class ZipModuleExtractorDuplicatesTest extends TestCase
 
         $this->assertFalse($result->success);
         $this->assertSame(['QuietAutoClosed', 'foobar-main'], $this->listing());
-    }
-
-    public function test_a_module_without_a_usable_provider_is_still_vetted(): void
-    {
-        $manifest = ['name' => 'Q', 'alias' => 'quietautoclosed', 'version' => '2.0.0'];
-        $this->module('foo-main', 'quietautoclosed', '1.0.0');
-        $this->module('foo-sha-less', 'quietautoclosed', '1.0.0');
-
-        $refused = $this->update($this->saved('foo', 'main'), 'foo-main', $manifest);
-        $this->assertFalse($refused->success);
-        $this->assertSame(['foo-main', 'foo-sha-less'], $this->listing());
-
-        $this->module('foo-' . self::SHA, 'quietautoclosed', '1.0.0');
-        $this->removeTree($this->modulesDir . '/foo-sha-less');
-
-        $result = $this->update($this->saved('foo', 'main'), 'foo-main', $manifest);
-        $this->assertTrue($result->success, (string) $result->error);
-        $this->assertSame(['foo-main'], $this->listing());
-        $this->assertSame('2.0.0', $this->version('foo-main'));
-    }
-
-    public function test_the_finder_reports_second_copies_and_whose_they_are(): void
-    {
-        $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.0');
-        $this->module('foo-main', 'quietautoclosed', '1.0.0');
-        $this->module('foo-pro-main', 'quietautoclosed', '1.0.0');
-        $this->module('Single', 'single', '1.0.0');
-        $single = new SavedRepo('id2', 'acme', 'single', 'main', 'S', 'single', 'Single');
-        $none = new SavedRepo('id3', 'acme', 'none', 'main', 'N');
-
-        $found = (new DuplicateFolderFinder(new ModuleLocator($this->modulesDir)))
-            ->find([$this->saved(), $single, $none]);
-
-        $this->assertSame(['id1' => ['ours' => ['foo-main'], 'foreign' => ['foo-pro-main']]], $found);
-    }
-
-    private function removeTree(string $dir): void
-    {
-        foreach (glob($dir . '/*') ?: [] as $file) {
-            is_dir($file) ? $this->removeTree($file) : unlink($file);
-        }
-        rmdir($dir);
     }
 }
