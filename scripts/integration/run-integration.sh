@@ -364,7 +364,24 @@ save_token() {
     fi
     check_settings_alerts "save-token" "$SETTINGS_HTML"
     if ! grep -q 'A token is set' "$SETTINGS_HTML"; then
-        fail_assertion "The settings page does not show that a token is set after saving it."
+        local field_error token_facts
+        field_error="$(python3 - "$SETTINGS_HTML" <<'PY'
+import html
+import re
+import sys
+
+content = open(sys.argv[1], "r", encoding="utf-8", errors="replace").read()
+m = re.search(r'id="github_token-error">(.*?)</span>', content, re.S)
+print(" ".join(html.unescape(m.group(1)).split()) if m else "no field error shown")
+PY
+)"
+        # Only the shape of the token, never its value.
+        token_facts="$(IT_TOKEN="$IT_TOKEN" python3 -c '
+import os
+t = os.environ["IT_TOKEN"]
+print("length %d, printable ASCII without spaces: %s" % (len(t), all(33 <= ord(c) <= 126 for c in t)))
+')"
+        fail_assertion "The settings page does not show that a token is set after saving it. Page said: ${field_error}. Token: ${token_facts}."
     fi
     if grep -qF -f "$TOKEN_FILE" "$SETTINGS_HTML"; then
         fail_assertion "The GitHub token appears in the settings page HTML."
