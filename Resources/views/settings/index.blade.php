@@ -153,13 +153,8 @@
                                 @if (!empty($duplicateFolders[$repo->id]))
                                     @php $dupes = $duplicateFolders[$repo->id]; @endphp
                                     <br>
-                                    @if (!empty($dupes['foreign']))
-                                        <span class="label label-danger">{{ __('Two copies found') }}</span>
-                                        <small class="text-danger">{{ __('Another folder holds this module: :folders. This repository did not create it, so remove it by hand. Update can be used after it is removed.', ['folders' => implode(', ', $dupes['foreign'])]) }}</small>
-                                    @else
-                                        <span class="label label-warning">{{ __('Two copies found') }}</span>
-                                        <small class="text-muted">{{ __('Two copies of this module were found (:folders). Update repairs it.', ['folders' => implode(', ', $dupes['ours'])]) }}</small>
-                                    @endif
+                                    <span class="label label-warning">{{ __('More than one copy found') }}</span>
+                                    <small class="text-muted">{{ __('These folders hold this module: :folders. Update keeps one copy and removes leftovers this repository created. If it cannot do that safely, it changes nothing and tells you why.', ['folders' => implode(', ', $dupes)]) }}</small>
                                 @endif
                                 @if ($repo->latestCheckedAt)
                                     <br><small class="text-muted">{{ __('Checked :date', ['date' => date('M j, Y g:ia', strtotime($repo->latestCheckedAt))]) }}</small>

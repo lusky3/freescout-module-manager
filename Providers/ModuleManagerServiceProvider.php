@@ -211,7 +211,7 @@ class ModuleManagerServiceProvider extends ServiceProvider
 
     /**
      * @param \Modules\ModuleManager\Services\Support\SavedRepo[] $repos
-     * @return array<string, array{ours: string[], foreign: string[]}>
+     * @return array<string, string[]>
      */
     private function duplicateFolders(array $repos): array
     {

@@ -19,7 +19,7 @@ namespace Modules\ModuleManager\Services\Support;
  */
 class OwnedFolderRules
 {
-    private const FULL_SHA_PATTERN = '/^[0-9a-f]{40}$/';
+    private const FULL_SHA_PATTERN = '/^[0-9a-f]{40}\z/';
 
     public function isOurs(SavedRepo $repo, string $folder): bool
     {

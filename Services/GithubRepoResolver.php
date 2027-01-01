@@ -64,7 +64,7 @@ class GithubRepoResolver
 
         // SSH form: git@github.com:{owner}/{repo}.git -- no scheme, no
         // /tree/{branch} support (that's an https-web-UI-only concept).
-        $sshPattern = "~^git@github\\.com:({$ownerPattern})/({$repoPattern})\\.git$~";
+        $sshPattern = "~^git@github\\.com:({$ownerPattern})/({$repoPattern})\\.git\\z~";
         if (preg_match($sshPattern, $url, $matches)) {
             return [
                 'owner' => $matches[1],
@@ -74,7 +74,7 @@ class GithubRepoResolver
         }
 
         // https (or http) web form, with an optional /tree/{branch} suffix.
-        $webPattern = "~^https?://(?:www\\.)?github\\.com/({$ownerPattern})/({$repoPattern})(?:/tree/([^/?#]+))?/?$~";
+        $webPattern = "~^https?://(?:www\\.)?github\\.com/({$ownerPattern})/({$repoPattern})(?:/tree/([^/?#]+))?/?\z~";
         if (preg_match($webPattern, $url, $matches)) {
             $ref = isset($matches[3]) && $matches[3] !== '' ? rawurldecode($matches[3]) : null;
 
@@ -212,6 +212,6 @@ class GithubRepoResolver
 
     private function stripDotGit(string $repo): string
     {
-        return preg_match('#\.git$#', $repo) ? substr($repo, 0, -4) : $repo;
+        return preg_match('#\.git\z#', $repo) ? substr($repo, 0, -4) : $repo;
     }
 }

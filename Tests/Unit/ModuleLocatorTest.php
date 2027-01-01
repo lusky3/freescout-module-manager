@@ -75,6 +75,7 @@ class ModuleLocatorTest extends TestCase
             'plain' => ['Foo', ['providers' => ['Modules\\Foo\\Providers\\FooServiceProvider']]],
             'underscore' => ['_Foo1', ['providers' => ['Modules\\_Foo1\\P']]],
             'only first is used' => ['Foo', ['providers' => ['Modules\\Foo\\P', 'Modules\\Bar\\P']]],
+            'trailing newline' => [null, ['providers' => ["Modules\\Foo\n\\P"]]],
             'dotdot' => [null, ['providers' => ['Modules\\..\\P']]],
             'slash' => [null, ['providers' => ['Modules\\a/b\\P']]],
             'empty' => [null, ['providers' => ['']]],

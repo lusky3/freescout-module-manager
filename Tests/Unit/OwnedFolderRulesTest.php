@@ -64,6 +64,7 @@ class OwnedFolderRulesTest extends TestCase
     public function foreignNames(): array
     {
         return [
+            'commit folder name with a trailing newline' => [$this->repo(), "foo-" . self::SHA . "\n"],
             'another repo that starts with ours' => [$this->repo(), 'foo-pro-main'],
             '<repo>-<other words>' => [$this->repo(), 'foo-old'],
             'repo name is a prefix of another repo' => [$this->repo('foo', 'main'), 'foobar-main'],
