@@ -150,6 +150,12 @@
                                 @else
                                     <span class="text-muted">{{ __('Not checked yet') }}</span>
                                 @endif
+                                @if (!empty($duplicateFolders[$repo->id]))
+                                    @php $dupes = $duplicateFolders[$repo->id]; @endphp
+                                    <br>
+                                    <span class="label label-warning">{{ __('More than one copy found') }}</span>
+                                    <small class="text-muted">{{ __('These folders hold this module: :folders. Update keeps one copy and removes leftovers this repository created. If it cannot do that safely, it changes nothing and tells you why.', ['folders' => implode(', ', $dupes)]) }}</small>
+                                @endif
                                 @if ($repo->latestCheckedAt)
                                     <br><small class="text-muted">{{ __('Checked :date', ['date' => date('M j, Y g:ia', strtotime($repo->latestCheckedAt))]) }}</small>
                                 @endif
@@ -163,7 +169,7 @@
                                     {{ csrf_field() }}
                                     <button type="submit" class="btn btn-sm btn-default">{{ __('Check for Updates') }}</button>
                                 </form>
-                                @if (!empty($installedFolders[$repo->id]) && $updateAvailable === true)
+                                @if (!empty($installedFolders[$repo->id]) && ($updateAvailable === true || !empty($duplicateFolders[$repo->id])))
                                     <form method="post" action="{{ route('modulemanager_update_repo', $repo->id) }}" style="display:inline; margin-left: 10px;">
                                         {{ csrf_field() }}
                                         <button type="submit" class="btn btn-sm btn-success">{{ __('Update') }}</button>

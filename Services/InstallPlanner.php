@@ -3,6 +3,7 @@
 namespace Modules\ModuleManager\Services;
 
 use Modules\ModuleManager\Services\Support\InstallContext;
+use Modules\ModuleManager\Services\Support\OwnedFolderRules;
 
 /**
  * Decides, before anything on disk changes, where a module goes and what it
@@ -11,8 +12,9 @@ use Modules\ModuleManager\Services\Support\InstallContext;
  *
  * Ownership rules: an upload (no context) never replaces anything. A saved
  * repository may only replace a module it recorded installing itself, and
- * may only delete leftover "<repo>-" folders of that same alias. Two saved
- * repositories for different GitHub repos that recorded the same alias are
+ * may only delete leftover folders of that same alias that its own installs
+ * can have created (see OwnedFolderRules); any other folder is refused by
+ * name. Two saved repositories for different GitHub repos that recorded the same alias are
  * refused, since neither can prove which one owns the folder.
  */
 class InstallPlanner
@@ -24,10 +26,13 @@ class InstallPlanner
 
     private ModuleLocator $locator;
 
+    private OwnedFolderRules $rules;
+
     public function __construct(string $modulesDir, ModuleLocator $locator)
     {
         $this->modulesDir = $modulesDir;
         $this->locator = $locator;
+        $this->rules = new OwnedFolderRules();
     }
 
     public function plan(string $folder, string $alias, ?InstallContext $context): array
@@ -71,18 +76,14 @@ class InstallPlanner
             return $taken ? $this->refuse($this->notThisModule($folder, $alias)) : $this->proceed(false);
         }
 
-        $duplicates = $this->duplicatesOf($existing, $folder, [
-            $context->repo->repo . '-',
-            // Zips from the API zipball endpoint (used with a token) are
-            // named "{owner}-{repo}-{sha}".
-            $context->repo->owner . '-' . $context->repo->repo . '-',
-        ]);
-        if ($duplicates === null) {
+        $foreign = $this->firstForeign($existing, $folder, $context);
+        if ($foreign !== null) {
             return $this->refuse(
-                "Module '{$alias}' is also installed in a folder this repository did not create; "
-                . 'remove it manually and try again.'
+                "Module '{$alias}' is also installed in the folder '{$foreign}', which this repository "
+                . "did not create. Nothing was changed; remove the folder '{$foreign}' by hand and try again."
             );
         }
+        $duplicates = array_values(array_diff($existing, [$folder]));
 
         $replace = in_array($folder, $existing, true);
         if (!$replace && $taken) {
@@ -121,42 +122,18 @@ class InstallPlanner
     }
 
     /**
-     * The other folders holding this alias that may be deleted after a
-     * successful install: only those named "<repo>-..." or
-     * "<owner>-<repo>-...". Returns null if any
-     * is not named that way, since it was not created by this repository.
-     *
-     * @return string[]|null
+     * The first other folder holding this alias that this repository cannot
+     * have created, or null when every other one is ours to remove.
      */
-    private function duplicatesOf(array $existing, string $folder, array $ownPrefixes): ?array
+    private function firstForeign(array $existing, string $folder, InstallContext $context): ?string
     {
-        $duplicates = [];
-
         foreach ($existing as $name) {
-            if ($name === $folder) {
-                continue;
-            }
-            if (!$this->hasAnyPrefix($name, $ownPrefixes)) {
-                return null;
-            }
-            $duplicates[] = $name;
-        }
-
-        return $duplicates;
-    }
-
-    /**
-     * @param string[] $prefixes
-     */
-    private function hasAnyPrefix(string $name, array $prefixes): bool
-    {
-        foreach ($prefixes as $prefix) {
-            if (strncasecmp($name, $prefix, strlen($prefix)) === 0) {
-                return true;
+            if ($name !== $folder && !$this->rules->isOurs($context->repo, $name)) {
+                return $name;
             }
         }
 
-        return false;
+        return null;
     }
 
     private function isTaken(string $folder): bool

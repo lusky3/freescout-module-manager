@@ -67,7 +67,7 @@ class ZipModuleExtractorReplaceTest extends TestCase
     public function test_update_removes_duplicates_left_by_older_versions(): void
     {
         $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('freescout-quiet-autoclosed-16b2d8', 'quietautoclosed', '1.0.3');
+        $this->module('freescout-quiet-autoclosed-' . str_repeat('a', 40), 'quietautoclosed', '1.0.3');
 
         $result = (new ZipModuleExtractor($this->modulesDir))->extract(
             $this->zip(self::TOP, $this->manifest('1.0.3')),
@@ -138,7 +138,7 @@ class ZipModuleExtractorReplaceTest extends TestCase
     public function test_unrelated_modules_and_other_aliases_survive_cleanup(): void
     {
         $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('freescout-quiet-autoclosed-old', 'quietautoclosed', '1.0.0');
+        $this->module('freescout-quiet-autoclosed-v1.0.1', 'quietautoclosed', '1.0.0');
         $this->module('Other', 'other', '2.0.0');
         $this->module('freescout-quiet-autoclosed-extra', 'other2', '2.0.0');
 
@@ -200,11 +200,11 @@ class ZipModuleExtractorReplaceTest extends TestCase
     public function test_a_failure_removing_leftovers_does_not_fail_the_install(): void
     {
         $this->module('QuietAutoClosed', 'quietautoclosed', '1.0.1');
-        $this->module('freescout-quiet-autoclosed-old', 'quietautoclosed', '1.0.0');
+        $this->module('freescout-quiet-autoclosed-v1.0.1', 'quietautoclosed', '1.0.0');
         $extractor = new class ($this->modulesDir) extends ZipModuleExtractor {
             protected function removeDirectory(string $dir): void
             {
-                if (strpos($dir, 'freescout-quiet-autoclosed-old') !== false) {
+                if (strpos($dir, 'freescout-quiet-autoclosed-v1.0.1') !== false) {
                     throw new \UnexpectedValueException('unreadable');
                 }
                 parent::removeDirectory($dir);
@@ -218,7 +218,7 @@ class ZipModuleExtractorReplaceTest extends TestCase
 
         $this->assertTrue($result->success, (string) $result->error);
         $this->assertSame('1.0.3', $this->version('QuietAutoClosed'));
-        $this->assertSame(["Could not remove leftover folder 'freescout-quiet-autoclosed-old'."], $result->warnings);
+        $this->assertSame(["Could not remove leftover folder 'freescout-quiet-autoclosed-v1.0.1'."], $result->warnings);
     }
 
     public function test_zip_safety_checks_still_apply_to_updates(): void
