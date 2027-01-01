@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.4] - 2027-01-01
 
 ### Added
 
@@ -23,21 +23,6 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
-- Install and Update no longer delete another repository's module folder.
-  Leftover folders holding the same alias are removed only when their whole
-  name is one that this module's own Install or Update can have created for
-  the saved repo (`{repo}-{ref}` as GitHub names the archive folder,
-  `{repo}-{full commit SHA}`, or the recorded folder). Any other folder, such
-  as `foo-pro-main` next to a saved `acme/foo`, is refused before anything on
-  disk changes, and the message names it and says to remove it by hand.
-- A module left in two folders by v1.3.x no longer shows "Up to date" without
-  an Update button. The settings page now shows Update plus one notice,
-  "More than one copy found", that lists every folder holding the module.
-  Update keeps one copy and removes leftovers this repository created. If it
-  cannot do that safely, it changes nothing and says why.
-- A folder name or module namespace that ends in a line break is no longer
-  treated as valid. Its check now matches the whole value, so such a folder
-  is not deleted as a leftover and such a name in a ZIP is not used as a path.
 - Updating an activated module now works. Modules are installed into the
   folder FreeScout expects (from the first provider in `module.json`)
   instead of `Modules/{repo}-{ref}`, so FreeScout no longer renames the
@@ -46,8 +31,14 @@ All notable changes to this project are documented here. Format follows
   on disk, so they come back for modules installed by earlier versions.
 - Update and re-Install replace the module in place with a rollback if the
   swap fails, instead of creating a second folder with the same module
-  name. Duplicate `{repo}-...` folders left by earlier versions are removed
-  after a successful update.
+  name.
+- A module that earlier versions left in two folders can be repaired with one
+  click. The settings page lists every folder holding the module under "More
+  than one copy found" and shows Update, even when the module is up to date.
+  Update keeps one copy and removes only leftovers whose whole name this
+  module can have created for that saved repository. If any other folder holds
+  the same module, it changes nothing, names the folder and asks you to remove
+  it by hand.
 - Updating an active module runs `freescout:module-install` (migrations and
   public symlink) as FreeScout's own updater does, and reports a failure
   instead of plain success.
@@ -57,7 +48,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Changed
 
-- Re-reviewed all 27 catalog entries, added commit SHAs, and removed ten.
+- Re-reviewed all 27 catalog entries against their current code and recorded
+  the reviewed commit of each. Seventeen remain. Removed because they do not
+  meet the catalog criteria or do not work after a one-click install:
+  FreeScoutGPT, HostetskiGPT, Postal, Internal Conversations, seven, LJPc
+  calendar module, SAML 2.0 SSO, Aarhus Unsub, Stripe and Twilio. Modules you
+  already installed or saved are not affected.
+- The release ZIP no longer contains tests, CI files and development scripts.
 
 ## [1.3.3] - 2026-09-05
 
